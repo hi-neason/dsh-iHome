@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { iHomeWorkspacePath } from '../src/ihome-workspace-path.ts'
-const bundle = await build({ stdin: { contents: "export * from './src/design-tools.ts'; export * from './src/design-model.ts'", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', write: false })
+const bundle = await build({ stdin: { contents: "export * from './src/design-tools.ts'; export * from './src/design-model.ts'", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', write: false, banner: { js: "import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; const __filename = fileURLToPath(" + JSON.stringify(import.meta.url) + "); const require = createRequire(" + JSON.stringify(import.meta.url) + ");" } })
 const { mountDesignTools, prepareDesignProposal, createDesignState, applyDesignCommand } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`)
 const execution = () => ({ agent: { session: { header: { cwd: iHomeWorkspacePath() } } }, signal: new AbortController().signal })
 async function fixture(answer = '接受', onAsk = () => {}) {
@@ -169,4 +169,73 @@ test('existing imported assets can move, rotate and be removed without changing 
   const removal = prepareDesignProposal(state, { action: 'edit', expectedRevision: 1, operations: [{ entity: 'asset', action: 'remove', floorId: floor.id, id: 'imported' }] })
   assert.deepEqual(removal.command.model.floors[0].assets, [])
   assert.equal(removal.command.model.floors[0].source, sourceA)
+})
+
+const projectEntry = "import * as THREE from 'three'; import { makeFurniture } from './furniture.js'; export async function createScene({scene,floors}) { for(const floor of floors){const group=new THREE.Group();group.userData.floorId=floor.id;group.position.y=floor.elevation;group.add(makeFurniture());scene.add(group);}return {update(time,delta){},dispose(){}}; }"
+const furnitureModule = "import * as THREE from 'three'; export function makeFurniture(){return new THREE.Mesh(new THREE.BoxGeometry(2,1,1),new THREE.MeshStandardMaterial({color:0xeeeeee}));}"
+const projectInit = [
+ {entity:'project',action:'upsert',id:'project',value:{entry:'main.js'}},
+ {entity:'file',action:'upsert',id:'main.js',value:{source:projectEntry}},
+ {entity:'file',action:'upsert',id:'furniture.js',value:{source:furnitureModule}},
+]
+test('empty existing scheme accepts atomic ES module initialization then targeted file edits and undo',async()=>{
+ const f=await fixture(),id=f.state().activeId
+ const initial=await f.tools.ihome_propose_design.execute({action:'edit',designId:id,expectedRevision:0,operations:projectInit},execution())
+ assert.equal(initial.status,'applied');assert.equal(f.state().designs.length,1)
+ const before=structuredClone(f.state().designs[0].model)
+ const read=await f.tools.ihome_read_design.execute({designId:id},execution())
+ assert.equal(read.model.project.files['main.js'],projectEntry)
+ assert.equal(read.model.project.files['furniture.js'],furnitureModule)
+ const manifest=await f.tools.ihome_read_design.execute({designId:id,listFiles:true},execution())
+ assert.deepEqual(manifest.files,['main.js','furniture.js'])
+ assert.equal(manifest.model,undefined)
+ assert.equal(manifest.revision,read.revision)
+ const file=await f.tools.ihome_read_design.execute({designId:id,file:'furniture.js'},execution())
+ assert.equal(file.source,furnitureModule)
+ assert.equal(file.model,undefined)
+ await assert.rejects(f.tools.ihome_read_design.execute({designId:id,file:'missing.js'},execution()), /找不到/)
+ const replacement=furnitureModule.replace('2,1,1','3,1,1')
+ const changed=await f.tools.ihome_propose_design.execute({action:'edit',designId:id,expectedRevision:1,operations:[{entity:'file',action:'upsert',id:'furniture.js',value:{source:replacement}}]},execution())
+ assert.equal(changed.status,'applied')
+ assert.equal(f.state().designs[0].model.project.files['main.js'],projectEntry)
+ assert.equal(f.state().designs[0].model.project.files['furniture.js'],replacement)
+ assert.equal((await f.tools.ihome_propose_design.execute({action:'undo',designId:id,expectedRevision:2},execution())).status,'applied')
+ assert.deepEqual(f.state().designs[0].model,before)
+})
+test('entry replacement and file deletion validate the final atomic batch without mutating originals',()=>{
+ const state=createDesignState()
+ let proposal=prepareDesignProposal(state,{action:'edit',expectedRevision:0,operations:projectInit})
+ let saved=applyDesignCommand(state,proposal.command)
+ const before=structuredClone(saved)
+ proposal=prepareDesignProposal(saved,{action:'edit',expectedRevision:1,operations:[
+  {entity:'file',action:'upsert',id:'new.js',value:{source:'export function createScene() {}'}},
+  {entity:'project',action:'upsert',id:'project',value:{entry:'new.js'}},
+  {entity:'file',action:'remove',id:'main.js'},
+ ]})
+ assert.equal(proposal.command.model.project.entry,'new.js')
+ assert.equal(proposal.command.model.project.files['main.js'],undefined)
+ assert.equal(proposal.command.model.project.files['furniture.js'],furnitureModule)
+ assert.deepEqual(saved,before)
+ assert.throws(()=>prepareDesignProposal(saved,{action:'edit',expectedRevision:1,operations:[{entity:'file',action:'remove',id:'main.js'}]}),/入口/)
+ assert.throws(()=>prepareDesignProposal(saved,{action:'edit',expectedRevision:1,operations:[{entity:'file',action:'upsert',id:'../escape.js',value:{source:''}}]}),/路径/)
+})
+test('invalid syntax or missing imports fail compilation before user confirmation and no data is written',async()=>{
+ for(const code of ['export function createScene( {',"import x from './missing.js';export function createScene(){}"]){
+  const f=await fixture()
+  await assert.rejects(f.tools.ihome_propose_design.execute({action:'edit',expectedRevision:0,operations:[projectInit[0],{entity:'file',action:'upsert',id:'main.js',value:{source:code}}]},execution()), /main\.js/)
+  assert.equal(f.questions(),0);assert.equal(f.writes(),0)
+ }
+})
+
+test('per-file edits and entry updates preserve existing local project asset names and IDs',()=>{
+ const state=createDesignState(),id='sha256:'+'a'.repeat(64)
+ state.designs[0].model.project={entry:'main.js',files:{'main.js':'export function createScene() {}'},assets:{'textures/wood.jpg':id}}
+ const proposal=prepareDesignProposal(state,{action:'edit',expectedRevision:0,operations:[
+  {entity:'project',action:'upsert',id:'project',value:{entry:'next.js'}},
+  {entity:'file',action:'upsert',id:'next.js',value:{source:"import wood from './textures/wood.jpg';export function createScene() {}"}},
+  {entity:'file',action:'remove',id:'main.js'},
+ ]})
+ assert.deepEqual(proposal.command.model.project.assets,{'textures/wood.jpg':id})
+ assert.deepEqual(state.designs[0].model.project.assets,proposal.command.model.project.assets)
+ assert.equal(state.designs[0].model.project.entry,'main.js')
 })

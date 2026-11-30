@@ -24,9 +24,9 @@ function select(state: DesignState, designId: unknown, versionId?: unknown) {
   return { design, version, model: version?.model ?? design.model }
 }
 function metrics(model: DesignModel) {
-  const structuredFloors = model.floors.filter(floor => !floor.source)
+  const structuredFloors = model.floors.filter(floor => !model.project && !floor.source)
   return {
-    sourceFloors: model.floors.filter(floor => Boolean(floor.source)).map(floor => floor.id),
+    sourceFloors: model.floors.filter(floor => Boolean(model.project || floor.source)).map(floor => floor.id),
     floors: model.floors.length,
     roomArea: structuredFloors.length !== model.floors.length ? null : structuredFloors.reduce((sum, floor) => sum + floor.items.filter(item => item.kind === 'room').reduce((n, item) => n + item.width * item.depth, 0), 0),
     wallLength: structuredFloors.length !== model.floors.length ? null : structuredFloors.reduce((sum, floor) => sum + floor.walls.reduce((n, wall) => n + Math.hypot(wall.x2 - wall.x1, wall.z2 - wall.z1), 0), 0),
@@ -49,12 +49,12 @@ export function reviewDesign(state: DesignState, archive: Archive, raw: unknown)
   const args = object(raw)
   if (Object.keys(args).some(key => !['designId', 'versionId', 'compareDesignId', 'compareVersionId'].includes(key))) throw new Error('未知评审参数。')
   const selected = select(state, args.designId, args.versionId)
-  const rooms = selected.model.floors.filter(floor => !floor.source).flatMap(floor => floor.items.filter(item => item.kind === 'room').map(item => ({ floorId: floor.id, ...item })))
+  const rooms = selected.model.floors.filter(floor => !selected.model.project && !floor.source).flatMap(floor => floor.items.filter(item => item.kind === 'room').map(item => ({ floorId: floor.id, ...item })))
   const issues: { kind: string, floorId?: string, objectIds: string[], message: string }[] = []
   for (const room of rooms) if (room.roomId && !archive.rooms.some(item => item.id === room.roomId)) issues.push({ kind: 'unknown-room', floorId: room.floorId, objectIds: [room.id], message: '关联的家庭档案房间已不存在，请重新关联。' })
   for (const floor of selected.model.floors) {
-    if (floor.source) {
-      issues.push({ kind: 'source-review-required', floorId: floor.id, objectIds: [floor.id], message: '该层由 Three.js 源码生成；请读取 source 和实际视图评审，不能用旧结构化墙体、房间或家具推断满足程度。自动面积、墙长、碰撞检查不覆盖此层。' })
+    if (selected.model.project || floor.source) {
+      issues.push({ kind: 'source-review-required', floorId: floor.id, objectIds: [floor.id], message: '该层由 Three.js 工程或旧源码生成；请读取 project.files/source 和实际视图评审，不能用旧结构化墙体、房间或家具推断满足程度。自动面积、墙长、碰撞检查不覆盖此层。' })
       continue
     }
     const furniture = floor.items.filter(item => item.kind === 'furniture')
@@ -76,7 +76,7 @@ export function reviewDesign(state: DesignState, archive: Archive, raw: unknown)
   const baseline = comparison ? metrics(comparison.model) : undefined
   const report = {
     revision: state.revision, archiveRevision: archive.revision, designId: selected.design.id, designName: selected.design.name,
-    metrics: current, metricsNote: '源码楼层不参与以下结构化几何统计，不能把未覆盖部分的零值视为空房或改善；面积为模型矩形房间占地之和，未扣除重叠及墙体，不是建筑面积；模型数量及长度不证明功能满足或施工合规。',
+    metrics: current, metricsNote: '工程及旧源码楼层不参与以下结构化几何统计，不能把未覆盖部分的零值视为空房或改善；面积为模型矩形房间占地之和，未扣除重叠及墙体，不是建筑面积；模型数量及长度不证明功能满足或施工合规。',
     needs, measurements: archive.measurements, issues,
     comparison: comparison && baseline ? { designId: comparison.design.id, designName: comparison.design.name, baseline,
       delta: { floors: current.floors - baseline.floors, roomArea: current.roomArea === null || baseline.roomArea === null ? null : current.roomArea - baseline.roomArea, wallLength: current.wallLength === null || baseline.wallLength === null ? null : current.wallLength - baseline.wallLength, furniture: current.furniture === null || baseline.furniture === null ? null : current.furniture - baseline.furniture },
@@ -94,7 +94,7 @@ export async function prepareDesignDecision(state: DesignState, archive: Archive
   const versionId = args.versionId === undefined ? undefined : text(args.versionId, '历史版本编号')
   const selected = select(state, text(args.designId, '方案编号'), versionId)
   const objectIds = ids(args.objectIds ?? [])
-  const modelIds = new Set(selected.model.floors.flatMap(floor => [floor.id, ...(floor.source ? [] : [...floor.walls.map(item => item.id), ...floor.openings.map(item => item.id), ...floor.items.map(item => item.id)]), ...(floor.assets ?? []).map(item => item.id)]))
+  const modelIds = new Set(selected.model.floors.flatMap(floor => [floor.id, ...(selected.model.project || floor.source ? [] : [...floor.walls.map(item => item.id), ...floor.openings.map(item => item.id), ...floor.items.map(item => item.id)]), ...(floor.assets ?? []).map(item => item.id)]))
   if (objectIds.some(id => !modelIds.has(id))) throw new Error('决定关联的模型对象不存在。')
   const source = { designId: selected.design.id, designName: selected.design.name, capturedAt: new Date().toISOString(),
     ...(selected.version ? { versionId: selected.version.id, versionName: selected.version.name } : {}),

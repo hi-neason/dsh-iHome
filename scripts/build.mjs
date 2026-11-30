@@ -3,9 +3,20 @@ import { build } from 'esbuild'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 
+// The local JS parser loads on first use. Ship the compiler with the plugin so
+// an installed DSH profile never needs npm or a platform-specific executable.
+await build({
+  entryPoints: ['src/three-project-compiler.ts'], outfile: 'dist/three-project-compiler.cjs',
+  bundle: true, platform: 'node', format: 'cjs', minify: true,
+})
+
 await build({
   entryPoints: ['src/index.ts', 'src/expert-team-preset.ts'],
   outdir: 'dist',
+  plugins: [{ name: 'local-project-compiler', setup(builder) {
+    builder.onResolve({ filter: /\/three-project-compiler(?:\.ts)?$/ },
+      () => ({ path: './three-project-compiler.cjs', external: true }))
+  } }],
   bundle: true,
   platform: 'node',
   format: 'esm',

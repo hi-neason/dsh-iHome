@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
-const bundle = await build({ entryPoints: ['src/design-host.ts'], bundle: true, platform: 'node', format: 'esm', write: false })
+const bundle = await build({ entryPoints: ['src/design-host.ts'], bundle: true, platform: 'node', format: 'esm', write: false, banner: { js: "import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; const __filename = fileURLToPath(" + JSON.stringify(import.meta.url) + "); const require = createRequire(" + JSON.stringify(import.meta.url) + ");" } })
 const { mountDesigns } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`)
 
 async function fixture(beforeUpdate, initial) {
@@ -22,7 +22,7 @@ async function fixture(beforeUpdate, initial) {
   }
   await mountDesigns(ctx)
   return { state: () => state, service, closed: () => closed, cleanup: () => cleanup(),
-    http: (command, signal) => route.fetch(new Request('http://localhost/api/ihome/designs', command === undefined
+    http: (command, signal, query = '') => route.fetch(new Request('http://localhost/api/ihome/designs' + query, command === undefined
       ? { signal } : { method: 'POST', body: JSON.stringify(command), headers: { 'content-type': 'application/json' }, signal })),
   }
 }
@@ -101,4 +101,27 @@ test('undo restores the exact last changed model after host restart and consumes
   assert.deepEqual(restored.designs[0].model,original)
   assert.equal(restored.designs[0].previousModel,undefined)
   assert.equal((await restarted.http({action:'undo',expectedRevision:2,designId:initial.activeId})).status,400)
+})
+
+test('project file model survives native storage restart and HTTP read with exact sources',async()=>{
+ const first=await fixture(),initial=first.service.read(),model=structuredClone(initial.designs[0].model)
+ model.project={entry:'main.js',files:{'main.js':"import * as THREE from 'three';export async function createScene({scene}){scene.add(new THREE.Group());}"}}
+ const saved=await first.service.change({action:'replace',expectedRevision:0,designId:initial.activeId,model})
+ await first.cleanup()
+ const restarted=await fixture(undefined,JSON.parse(JSON.stringify(saved)))
+ const read=await(await restarted.http()).json()
+ assert.deepEqual(read.designs[0].model.project,model.project)
+ const result=await(await restarted.http({action:'undo',expectedRevision:1,designId:initial.activeId})).json()
+ assert.equal(result.designs[0].model.project,undefined)
+})
+
+test('polling an unchanged design revision omits project sources from the response', async () => {
+  const f = await fixture()
+  const latest = await f.http(undefined, undefined, '?since=0')
+  assert.equal(latest.status, 204)
+  assert.equal(await latest.text(), '')
+  await f.service.change({ action: 'create', expectedRevision: 0, name: '新方案' })
+  const changed = await f.http(undefined, undefined, '?since=0')
+  assert.equal(changed.status, 200)
+  assert.equal((await changed.json()).revision, 1)
 })

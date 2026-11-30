@@ -1,3 +1,4 @@
+import { validateThreeProjectPath } from './three-project'
 import type { ArchiveHostContext, ArchiveTool } from './archive-host'
 import type { IHomeDesignsService } from './design-host'
 import { allowedExpertTools } from './expert-dispatch'
@@ -32,7 +33,34 @@ export function prepareDesignProposal(state: DesignState, raw: unknown): { comma
       const op = object(rawOperation)
       if (Object.keys(op).some(key => !['entity', 'action', 'floorId', 'id', 'value'].includes(key))) throw new Error('未知局部操作参数。')
       const entity = String(op.entity)
+      if (entity === 'project' || entity === 'file') {
+        if (op.floorId !== undefined) throw new Error('工程文件操作不接受 floorId。')
+        if (entity === 'project') {
+          if (op.action !== 'upsert' || op.id !== 'project') throw new Error('工程入口操作须为 project upsert，id 为 project。')
+          const value = object(op.value)
+          if (Object.keys(value).some(key => key !== 'entry')) throw new Error('工程入口仅接受 entry。')
+          const entry = validateThreeProjectPath(value.entry)
+          model.project = { ...model.project, entry, files: model.project?.files ?? {} }
+          changes.push(`设置工程入口：${entry}。`)
+        } else {
+          const path = validateThreeProjectPath(op.id)
+          if (!model.project) throw new Error('请先在同一批操作中配置 project entry。')
+          const exists = Object.hasOwn(model.project.files, path)
+          if (op.action === 'remove') {
+            if (!exists || op.value !== undefined) throw new Error('删除的工程文件不存在或参数无效。')
+            delete model.project.files[path]
+            changes.push(`删除工程文件 ${path}。`)
+          } else if (op.action === 'upsert') {
+            const value = object(op.value)
+            if (Object.keys(value).some(key => key !== 'source') || typeof value.source !== 'string') throw new Error('工程文件仅接受 source 字符串。')
+            model.project.files[path] = value.source
+            changes.push(`${exists ? '修改' : '新增'}工程文件 ${path}。`)
+          } else throw new Error('工程文件操作须为 upsert 或 remove。')
+        }
+        continue
+      }
       if (!Object.hasOwn(fields, entity) || !['upsert', 'remove'].includes(String(op.action)) || typeof op.id !== 'string' || !op.id) throw new Error('局部操作类型或编号无效。')
+      if (model.project && ['wall', 'opening', 'item'].includes(entity)) throw new Error('工程模型请修改对应 JavaScript 文件，不能新增被隐藏的旧结构化几何。')
       const floor = model.floors.find(item => item.id === op.floorId)
       if (entity !== 'floor' && !floor) throw new Error('目标楼层不存在。')
       if (entity !== 'floor' && entity !== 'asset' && floor?.source) throw new Error('该楼层使用 Three.js 源码，请修改楼层 source，不能修改已被替代的结构化几何。')
@@ -72,8 +100,10 @@ export function prepareDesignProposal(state: DesignState, raw: unknown): { comma
   }
   const result = applyDesignCommand(state, command)
   if (command.action === 'create') {
-    for (const floor of result.designs.find(design => design.id === result.activeId)!.model.floors) {
-      changes.push(`新增楼层「${floor.name}」（${floor.id}）：标高 ${floor.elevation} 米，层高 ${floor.height} 米；${floor.source ? '生成空间模型' : `${floor.walls.length} 面墙、${floor.openings.length} 处门窗、${floor.items.length} 个空间/物件`}。`)
+    const createdModel = result.designs.find(design => design.id === result.activeId)!.model
+    if (createdModel.project) changes.push(`新增 Three.js 工程：入口 ${createdModel.project.entry}，${Object.keys(createdModel.project.files).length} 个文件。`)
+    for (const floor of createdModel.floors) {
+      changes.push(`新增楼层「${floor.name}」（${floor.id}）：标高 ${floor.elevation} 米，层高 ${floor.height} 米；${createdModel.project ? '工程楼层元数据，几何由模块生成' : floor.source ? '生成空间模型' : `${floor.walls.length} 面墙、${floor.openings.length} 处门窗、${floor.items.length} 个空间/物件`}。`)
     }
   }
   const title = command.action === 'create' || command.action === 'copy' ? result.designs.find(design => design.id === result.activeId)!.name : source?.name ?? '当前方案'
@@ -92,26 +122,48 @@ export async function mountDesignTools(ctx: DesignToolsContext): Promise<void> {
       if (!allowedExpertTools(execution).has(tool.name)) throw new Error('当前上下文不能使用此设计工具。')
       return tool.execute(args, execution)
     } }, { when: context => allowedExpertTools(context).has(tool.name) })
-    const disposers = [register({ name: 'ihome_read_design', description: '读取本机户型设计目录、当前 revision 和所选模型。默认当前方案；可指定 designId。返回各层当前 source 以供修改。源码自包含导出 buildFloor(THREE)，单位米、局部地面 y=0，标高由渲染器应用。',
-      parameters: { type: 'object', additionalProperties: false, properties: { designId: { type: 'string' } } }, output,
+    const disposers = [register({ name: 'ihome_read_design', description: '读取本机户型设计目录、当前 revision 和所选模型。默认当前方案；可指定 designId。返回完整 model.project.entry/files 以供按文件修改。新模型用真实 ES 模块，导入 three 或相对工程文件，入口导出 createScene({scene,renderer,camera,floors})；可async并返回update/dispose；独立启动main.js也支持，但自管相机/楼层/导出。旧楼层source仅兼容读取。',
+      parameters: { type: 'object', additionalProperties: false, properties: {
+        designId: { type: 'string' }, listFiles: { type: 'boolean', description: '先看入口、楼层和文件清单，省略源码正文。' },
+        file: { type: 'string', description: '只读取这个工程文件的源码。' },
+      } }, output,
       async execute(raw) {
         const args = object(raw), state = ctx.ihomeDesigns.read()
-        if (Object.keys(args).some(key => !['designId', 'versionId'].includes(key))) throw new Error('未知读取参数。')
+        if (Object.keys(args).some(key => !['designId', 'versionId', 'listFiles', 'file'].includes(key))) throw new Error('未知读取参数。')
+        if (args.listFiles !== undefined && typeof args.listFiles !== 'boolean') throw new Error('listFiles 须为布尔值。')
         const selected = state.designs.find(item => item.id === (args.designId ?? state.activeId))
         if (!selected) throw new Error('方案不存在。')
         const version = args.versionId === undefined ? undefined : selected.versions.find(item => item.id === args.versionId)
         if (args.versionId !== undefined && !version) throw new Error('版本不存在。')
-        // Native DSH tool outputs must be lossless JSON, including optional nested geometry fields.
-        return JSON.parse(JSON.stringify({ revision: state.revision, activeId: state.activeId, designs: state.designs.map(item => ({ id: item.id, name: item.name })), designId: selected.id, name: selected.name, model: version?.model ?? selected.model }))
+        const model = version?.model ?? selected.model
+        const context = { revision: state.revision, activeId: state.activeId,
+          designs: state.designs.map(({ id, name }) => ({ id, name })), designId: selected.id, name: selected.name }
+        if (args.file !== undefined) {
+          const file = validateThreeProjectPath(args.file)
+          if (!model.project || !Object.hasOwn(model.project.files, file)) throw new Error('方案中找不到该工程文件。')
+          return { ...context, file, source: model.project.files[file] }
+        }
+        if (args.listFiles && model.project) {
+          return { ...context, entry: model.project.entry, files: Object.keys(model.project.files),
+            assets: model.project.assets ?? {}, floors: model.floors.map(({ id, name, elevation, height }) => ({ id, name, elevation, height })) }
+        }
+        // Native DSH tool outputs must be lossless JSON, including optional legacy fields.
+        return JSON.parse(JSON.stringify({ ...context, model }))
       },
-    }), register({ name: 'ihome_propose_design', description: '主会话提出设计操作，用户在对话接受后直接写入本机。先读最新 revision。create 可带完整 model；edit 接受局部 operations；floor upsert 的 value.source 替换该层旧墙/门窗/items，保留其他楼层、底图和素材；仅修改 elevation 不重画源码。已有导入素材用 asset upsert 调整 name/x/y/z/scale/rotation，或 remove 移除实例；不能创建实例或改 assetId。copy 复制为独立命名方案；rename 修改方案名称；activate 切换方案；undo 撤销该方案上一次模型编辑。字段详见 ihome-floorplan-modeling 技能。',
+    }), register({ name: 'ihome_propose_design', description: '主会话提出设计操作，用户在对话接受后直接写入本机。先读最新 revision。create 可带完整 model.project={entry,files}；edit 使用 project upsert id=project value={entry} 设置入口，file upsert/remove id=相对.js路径 value={source} 原子增改删文件；先配置入口再写文件，可在空方案中初始化。保留未修改文件。旧数据兼容：edit 接受局部 operations；floor upsert 的 value.source 替换该层旧墙/门窗/items，保留其他楼层、底图和素材；仅修改 elevation 不重画源码。已有导入素材用 asset upsert 调整 name/x/y/z/scale/rotation，或 remove 移除实例；不能创建实例或改 assetId。copy 复制为独立命名方案；rename 修改方案名称；activate 切换方案；undo 撤销该方案上一次模型编辑。字段详见 ihome-floorplan-modeling 技能。',
       parameters: { type: 'object', additionalProperties: false, required: ['action', 'expectedRevision'], properties: {
-        action: { type: 'string', enum: ['create', 'edit', 'copy', 'rename', 'activate', 'undo'] }, expectedRevision: { type: 'integer', minimum: 0 }, designId: { type: 'string' }, name: { type: 'string' }, description: { type: 'string', maxLength: 500, description: '用业主能理解的话简述具体变化和估算依据，不贴源码。' }, model: { type: 'object' }, operations: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'object', additionalProperties: false, required: ['entity', 'action', 'id'], properties: { entity: { type: 'string', enum: ['floor', 'wall', 'opening', 'item', 'asset'] }, action: { type: 'string', enum: ['upsert', 'remove'] }, id: { type: 'string' }, floorId: { type: 'string' }, value: { type: 'object' } } } },
+        action: { type: 'string', enum: ['create', 'edit', 'copy', 'rename', 'activate', 'undo'] }, expectedRevision: { type: 'integer', minimum: 0 }, designId: { type: 'string' }, name: { type: 'string' }, description: { type: 'string', maxLength: 500, description: '用业主能理解的话简述具体变化和估算依据，不贴源码。' }, model: { type: 'object' }, operations: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'object', additionalProperties: false, required: ['entity', 'action', 'id'], properties: { entity: { type: 'string', enum: ['project', 'file', 'floor', 'wall', 'opening', 'item', 'asset'] }, action: { type: 'string', enum: ['upsert', 'remove'] }, id: { type: 'string' }, floorId: { type: 'string' }, value: { type: 'object' } } } },
       } }, output,
       async execute(args, execution) {
         if (!execution.agent) throw new Error('请在主会话修改设计。')
         try {
           const proposal = prepareDesignProposal(ctx.ihomeDesigns.read(), args)
+          if (proposal.command.model?.project) {
+            // Compile before asking for acceptance; compiled artifacts never replace source files.
+            const { prepareProjectModules } = await import('./three-project-compiler.ts')
+            await prepareProjectModules(proposal.command.model.project)
+            execution.signal.throwIfAborted()
+          }
           const id = 'apply-design-change'
           const result = await ctx.userQuestions.ask({ agent: execution.agent, signal: execution.signal, questions: [{ id, header: '户型设计', question: '接受这项设计修改并保存吗？', detail: proposal.summary, options: [{ label: '接受' }, { label: '不接受' }] }] })
           execution.signal.throwIfAborted()

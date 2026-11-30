@@ -15,6 +15,8 @@ description: 在同一主对话中调度需求分析师、户型设计师、选�
 
 采纳设计做法时，先读所选命名方案与家庭档案 revision，用 ihome_propose_design_decision 在主会话确认后记录正式决定。提供 designId、needIds 和相关 objectIds，理由包含取舍及尚需核验的条件；工具自动记录采纳时的几何摘要、时间与指纹。替代旧决定用 supersedesId 保留历史。业主要求安排补量或现场核验时，再委派任务待办助理。附位置、对象编号、测量目的、设计影响；经主会话 ihome_propose_task 确认后才是已创建任务。
 
-只要求画模型时，将布局文字或本轮附图交给户型设计师，按可辨认的结构直接提交修改。房间可以没有名称、用途和档案关联。保留尚不明确的部分及估算说明，跳过指认房间、传图校准和待办建议。子专家须返回实际 Three.js 楼层 source 与 create/edit 参数，主会话用 ihome_propose_design 确认后保存。第二轮修改读取当前源码并替换目标楼层，undo 撤销上一次模型编辑。不能以文字建议代替用户要求的建模产物。
+只要求画模型时，将布局文字或本轮附图交给户型设计师，按可辨认的结构直接提交修改。房间可以没有名称、用途和档案关联。保留尚不明确的部分及估算说明，跳过指认房间、传图校准和待办建议。子专家须返回实际 Three.js ES 模块工程 project.entry/files 与 create/edit 参数，主会话用 ihome_propose_design 确认后保存。第二轮修改读取当前工程并用 file upsert/remove 只改目标文件，undo 撤销上一次模型编辑。不能以文字建议代替用户要求的建模产物。
 
-已有打开的命名方案（即使楼层空白）时，首轮按图生成也使用 edit 修改当前楼层；只有用户明确要另建方案或没有方案时使用 create。提交时可用 description 简明描述实际变化和估算依据，不贴源码；工具会另外列出真实受影响楼层与动作供业主确认。
+已有打开的命名方案（即使楼层空白）时，首轮按图生成也使用 edit 初始化工程入口和源码文件；只有用户明确要另建方案或没有方案时使用 create。提交时可用 description 简明描述实际变化和估算依据，不贴源码；工具会另外列出真实受影响楼层与动作供业主确认。
+
+新建模型使用真实 ES 模块，入口 `import * as THREE from 'three'`，导出 `createScene({scene,renderer,camera,floors})`；可异步并返回 update/dispose。空方案初始化的 operations 顺序为 project upsert（id:"project",value:{entry:"main.js"}），再 file upsert（id:"main.js",value:{source:完整源码}）。后续只更新变化文件，删除用 file remove；整批最终验证并一次确认保存。新工程不使用旧 floor.source 子集。旧数据保持兼容，未经明确转换不能覆盖或隐藏原有几何；工程和旧源码的自动面积/碰撞统计均不完整。

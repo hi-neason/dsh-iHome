@@ -1,3 +1,4 @@
+import { validateThreeProject, type ThreeProject } from './three-project.ts'
 import { validateFloorSource } from './design-source.ts'
 /** Editable geometry shared by the local host, the two views and project files.
  * Coordinates and dimensions are metres. The plan uses x/z, with elevation on y. */
@@ -73,7 +74,7 @@ export interface DesignFloor {
   source?: string
 }
 
-export interface DesignModel { floors: DesignFloor[] }
+export interface DesignModel { floors: DesignFloor[], project?: ThreeProject }
 export interface DesignVersion { id: string, name: string, model: DesignModel, createdAt: string }
 export interface DesignScheme { id: string, name: string, model: DesignModel, versions: DesignVersion[], previousModel?: DesignModel, legacyVersion?: { designId: string, versionId: string } }
 export interface DesignState { revision: number, activeId: string, designs: DesignScheme[] }
@@ -195,7 +196,7 @@ function floor(raw: unknown): DesignFloor {
 }
 
 export function validateDesignModel(raw: unknown): DesignModel {
-  const value = record(raw, '户型模型', ['floors'])
+  const value = record(raw, '户型模型', ['floors', 'project'])
   const floors = list(value.floors, '楼层', floor, 100)
   if (!floors.length) throw new Error('户型至少需要一个楼层。')
   unique(floors.flatMap(level => [level, ...level.walls, ...level.openings, ...level.items, ...(level.assets ?? [])]), '户型元素')
@@ -205,7 +206,11 @@ export function validateDesignModel(raw: unknown): DesignModel {
       if (item.targetFloorId !== undefined && (item.targetFloorId === level.id || !floorIds.has(item.targetFloorId))) throw new Error(`楼梯「${item.name}」须关联另一个已有楼层。`)
     }
   }
-  return { floors }
+  const project = value.project === undefined ? undefined : validateThreeProject(value.project)
+  if (project && floors.some(level => level.source !== undefined || level.walls.length || level.openings.length || level.items.length || level.reference !== undefined || (level.assets?.length ?? 0))) {
+    throw new Error('工程模型的楼层仅包含元数据，不能夹带旧源码、几何、底图或导入素材。请保留旧方案并新建独立工程；转换必须明确迁移原设计，不能隐藏数据。')
+  }
+  return { floors, ...(project ? { project } : {}) }
 }
 
 export function createEmptyModel(): DesignModel {

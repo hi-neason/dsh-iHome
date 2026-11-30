@@ -6,6 +6,7 @@ const fileType = 'ihome.floorplan'
 function assetsIn(design: DesignScheme): string[] {
   const ids = new Set<string>()
   for (const model of [design.model, ...design.versions.map(version => version.model)]) {
+    for (const id of Object.values(model.project?.assets ?? {})) ids.add(id)
     for (const floor of model.floors) {
       if (floor.reference) ids.add(floor.reference.assetId)
       for (const asset of floor.assets ?? []) ids.add(asset.assetId)

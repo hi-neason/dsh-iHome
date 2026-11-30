@@ -56,6 +56,11 @@ export async function mountDesigns(ctx: DesignHostContext): Promise<void> {
           assertActive()
           signal?.throwIfAborted()
           const command = parseDesignCommand(raw)
+          const model = command.model ?? command.design?.model
+          if (model?.project) {
+            const { prepareProjectModules } = await import('./three-project-compiler.ts')
+            await prepareProjectModules(model.project)
+          }
           const saved = await table.update('home', current => {
             assertActive()
             signal?.throwIfAborted()
@@ -65,11 +70,30 @@ export async function mountDesigns(ctx: DesignHostContext): Promise<void> {
         },
       }
       disposers.push(ctx.provide('ihomeDesigns', service))
+      disposers.push(ctx.connection.fetch.register({ path: '/api/ihome/design-project-preview', methods: ['POST'], requestBody: 'buffered',
+        async fetch(request) {
+          try {
+            assertActive()
+            request.signal.throwIfAborted()
+            const { prepareProjectModules } = await import('./three-project-compiler.ts')
+            return json(await prepareProjectModules(await request.json()))
+          } catch (error) {
+            return json({ error: error instanceof Error ? error.message : '无法准备工程源码。' }, 400)
+          }
+        },
+      }))
       disposers.push(ctx.connection.fetch.register({ path: '/api/ihome/designs', methods: ['GET', 'POST'], requestBody: 'buffered',
         async fetch(request) {
           try {
             request.signal.throwIfAborted()
-            if (request.method === 'GET') return json(service.read())
+            if (request.method === 'GET') {
+              assertActive()
+              const since = new URL(request.url).searchParams.get('since')
+              if (since !== null && since === String(table.get('home')?.revision)) {
+                return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+              }
+              return json(service.read())
+            }
             if (request.method !== 'POST') return json({ error: '请求方法无效。' }, 405)
             const command = parseDesignCommand(await request.json())
             return json(await service.change(command, request.signal))

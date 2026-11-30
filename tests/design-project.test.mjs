@@ -43,3 +43,16 @@ test('both project versions reject corrupt or absent assets before any write',as
   corrupt.design.versions=scheme.versions
   await assert.rejects(importDesignProject(new Blob([JSON.stringify(corrupt)]),async()=>assert.fail('v2 versions write')),/单方案工程格式/)
 })
+
+test('ES module project export embeds mapped local assets once and restores their exact identities',async()=>{
+ const scheme=createDesignState().designs[0],image=new Blob(['local texture bytes']),id=digest(await image.text())
+ scheme.model.project={entry:'main.js',files:{'main.js':"import wood from './textures/wood.jpg';export function createScene() {}"},assets:{'textures/wood.jpg':id,'textures/alias.jpg':id}}
+ let loaded=0,stored=0
+ const file=await exportDesignProject(scheme,async key=>{loaded++;assert.equal(key,id);return image})
+ const payload=JSON.parse(await file.text())
+ assert.deepEqual(Object.keys(payload.assets),[id]);assert.equal(loaded,1)
+ const restored=await importDesignProject(file,async blob=>{stored++;assert.equal(await blob.text(),await image.text());return id})
+ assert.deepEqual(restored.model,scheme.model);assert.equal(stored,1)
+ payload.assets[id]=btoa('corrupt texture')
+ await assert.rejects(importDesignProject(new Blob([JSON.stringify(payload)]),async()=>assert.fail('corrupt write')),/损坏/)
+})

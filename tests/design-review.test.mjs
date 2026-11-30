@@ -124,3 +124,15 @@ test('source floors never reuse obsolete structured geometry for automated revie
   assert.deepEqual(report.issues.map(issue => issue.kind), ['source-review-required'])
   assert.match(report.metricsNote, /未覆盖/)
 })
+
+test('ES module project review does not infer geometric metrics from empty floor metadata',()=>{
+ const {state,archive}=fixture()
+ const floor=state.designs[0].model.floors[0]
+ floor.items=[]
+ state.designs[0].model.project={entry:'main.js',files:{'main.js':'export function createScene() {}'}}
+ const report=reviewDesign(state,archive,{})
+ assert.equal(report.metrics.roomArea,null);assert.equal(report.metrics.wallLength,null);assert.equal(report.metrics.furniture,null)
+ assert.equal(report.issues[0].kind,'source-review-required')
+ assert.match(report.issues[0].message,/project.files/)
+ assert.deepEqual(report.needs[0].rooms[0].modelObjectIds,[])
+})
