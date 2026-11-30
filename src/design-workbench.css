@@ -29,3 +29,7 @@
 .ih-viewer-empty h3,.ih-viewer-empty p { margin:0; }
 .ih-viewer-empty h3 { font-size:1.12rem; font-weight:650; }
 .ih-viewer-empty p { color:var(--ih-muted); }
+
+.ih-project-source { min-width:0; padding:10px; border:1px solid var(--ih-line); border-radius:8px; }
+.ih-project-source select { max-width:80%; }
+.ih-project-source pre { padding:8px; margin:6px 0 0; max-height:15rem; overflow:auto; font:12px/1.55 ui-monospace,monospace; background:var(--ih-soft); }

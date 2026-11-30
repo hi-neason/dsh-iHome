@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DesignList } from './DesignList'
 import { DesignSpace } from './DesignSpace'
+import { ThreeProjectPreview } from './ThreeProjectPreview'
 import { changeDesign, loadDesigns } from './design-client'
 import { loadDesignAssets } from './design-glb'
 import type { DesignCommand, DesignScheme, DesignState } from './design-model'
@@ -13,14 +14,16 @@ export function DesignWorkbench({ onAsk }: { onAsk: (prompt: string) => void }) 
   const [openedId, setOpenedId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const revision = useRef<number>()
+  revision.current = state?.revision
   const writing = useRef(false)
   const mounted = useRef(false)
 
   async function refresh() {
     if (writing.current) return
     try {
-      const data = await loadDesigns()
-      if (mounted.current) setState(current => !current || current.revision < data.revision ? data : current)
+      const data = await loadDesigns(revision.current)
+      if (mounted.current && data) setState(current => !current || current.revision < data.revision ? data : current)
     } catch (cause) {
       if (mounted.current) setError(cause instanceof Error ? cause.message : '无法读取户型。')
     }
@@ -43,6 +46,7 @@ export function DesignWorkbench({ onAsk }: { onAsk: (prompt: string) => void }) 
       if (mounted.current) setState(updated)
       return true
     } catch (cause) {
+      if (command.action === 'import') throw cause
       if (mounted.current) setError(cause instanceof Error ? cause.message : '保存失败。')
       return false
     } finally {
@@ -71,19 +75,30 @@ function SchemeViewer({ scheme, busy, error, onAsk, apply, back }: {
   apply(command: EditCommand): Promise<boolean>, back(): void,
 }) {
   const { model } = scheme
-  const hasGeometry = model.floors.some(floor =>
+  const project = model.project
+  const hasGeometry = Boolean(project) || model.floors.some(floor =>
     floor.source || floor.walls.length || floor.items.length || floor.assets?.length)
   const hasContent = hasGeometry || model.floors.some(floor => floor.reference)
   const [view, setView] = useState<'plan' | 'space'>(!hasGeometry && hasContent ? 'plan' : 'space')
   const [floorId, setFloorId] = useState(() => model.floors.find(level => level.reference)?.id ?? model.floors[0].id)
   const [whole, setWhole] = useState(true)
+  const [runtimeMode, setRuntimeMode] = useState<'managed' | 'self'>('managed')
+  const [inspectSource, setInspectSource] = useState(false)
+  const [file, setFile] = useState('')
+  const activeFile = project && (Object.hasOwn(project.files, file) ? file : project.entry)
+  const projectOwnsView = Boolean(project && runtimeMode === 'self')
   const floor = model.floors.find(level => level.id === floorId) ?? model.floors[0]
   const allFloors = view === 'space' && whole && model.floors.length > 1
   const ask = () => {
     const context = '方案「' + scheme.name + '」(' + scheme.id + ')'
     const subject = allFloors ? context + '的整栋模型' : context + '的「' + floor.name + '」(' + floor.id + ')'
-    onAsk('/户型设计师 ' + (hasContent ? '我想调整' + subject + '：' :
-      '请根据我提供的布局描述或户型图，为' + context + '建立 Three.js 模型，先画墙体、门窗和空间轮廓。'))
+    if (project) {
+      const target = inspectSource && activeFile ? '的文件 ' + activeFile : '的 Three.js 工程'
+      onAsk('/户型设计师 我想修改' + context + target + '：')
+    } else {
+      onAsk('/户型设计师 ' + (hasContent ? '我想调整' + subject + '：' :
+        '请根据我的描述或附图，在' + context + '生成可运行的 Three.js 项目源码。'))
+    }
   }
   return <section className="ih-design ih-scheme-viewer" aria-label="户型方案预览" aria-busy={busy}>
     <style>{css}</style>
@@ -94,11 +109,11 @@ function SchemeViewer({ scheme, busy, error, onAsk, apply, back }: {
     {error && <p role="alert">{error}</p>}
     {hasContent ? <>
       <div className="ih-viewer-tools">
-        <div className="ih-view-pair" role="group" aria-label="视图">
+        {!projectOwnsView && <div className="ih-view-pair" role="group" aria-label="视图">
           <button type="button" aria-pressed={view === 'plan'} onClick={() => setView('plan')}>平面图</button>
           <button type="button" aria-pressed={view === 'space'} onClick={() => setView('space')}>3D 立体图</button>
-        </div>
-        {model.floors.length > 1 && <select aria-label="楼层" value={allFloors ? '' : floor.id} onChange={event => {
+        </div>}
+        {!projectOwnsView && model.floors.length > 1 && <select aria-label="楼层" value={allFloors ? '' : floor.id} onChange={event => {
           const id = event.target.value
           if (id) setFloorId(id)
           if (view === 'space') setWhole(!id)
@@ -106,8 +121,18 @@ function SchemeViewer({ scheme, busy, error, onAsk, apply, back }: {
           {view === 'space' && <option value="">整栋</option>}
           {model.floors.map(level => <option value={level.id} key={level.id}>{level.name}</option>)}
         </select>}
+        {project && <button type="button" aria-expanded={inspectSource}
+          onClick={() => setInspectSource(!inspectSource)}>项目源码</button>}
       </div>
-      <DesignSpace model={model} mode={view} allFloors={allFloors} floorId={floor.id} loadAssets={loadDesignAssets} />
+      {project && inspectSource && activeFile && <section className="ih-project-source" aria-label="项目源码">
+        <label>文件 <select aria-label="源码文件" value={activeFile} onChange={event => setFile(event.target.value)}>
+          {Object.keys(project.files).sort().map(path => <option key={path}>{path}</option>)}
+        </select></label>
+        <pre tabIndex={0}><code>{project.files[activeFile]}</code></pre>
+      </section>}
+      {project ? <ThreeProjectPreview project={project} floors={model.floors} mode={view} floorId={floor.id}
+        allFloors={model.floors.length === 1 || allFloors} onRuntimeMode={setRuntimeMode} /> :
+        <DesignSpace model={model} mode={view} allFloors={allFloors} floorId={floor.id} loadAssets={loadDesignAssets} />}
       <div className="ih-viewer-actions">
         <button type="button" className="ih-design-chat" onClick={ask}>在会话中修改</button>
         <button type="button" disabled={busy || !scheme.previousModel}

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { threePreviewPlugin } from './three-preview-build.mjs'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 
@@ -26,6 +27,7 @@ await build({
 // DSH loads a factory per browser plugin and supplies React through its require.
 await build({
   entryPoints: ['src/client.tsx'],
+  plugins: [threePreviewPlugin()],
   outfile: 'dist/client.js',
   bundle: true,
   platform: 'browser',
