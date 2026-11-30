@@ -13,19 +13,27 @@ export function DesignWorkbench({ onAsk }: { onAsk: (prompt: string) => void }) 
   const [state, setState] = useState<DesignState>()
   const [openedId, setOpenedId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState(false)
   const revision = useRef<number>()
   revision.current = state?.revision
   const writing = useRef(false)
   const mounted = useRef(false)
 
-  async function refresh() {
-    if (writing.current) return
+  const pendingRead = useRef<symbol>()
+  async function refresh(retry = false) {
+    if (writing.current || (pendingRead.current && !retry)) return
+    const request = Symbol()
+    pendingRead.current = request
     try {
-      const data = await loadDesigns(revision.current)
-      if (mounted.current && data) setState(current => !current || current.revision < data.revision ? data : current)
+      const data = await loadDesigns(revision.current, retry)
+      if (!mounted.current || request !== pendingRead.current) return
+      setLoadError('')
+      if (data) setState(current => retry || !current || current.revision < data.revision ? data : current)
     } catch (cause) {
-      if (mounted.current) setError(cause instanceof Error ? cause.message : '无法读取户型。')
+      if (mounted.current && request === pendingRead.current) setLoadError(cause instanceof Error ? cause.message : '无法读取户型。')
+    } finally {
+      if (request === pendingRead.current) pendingRead.current = undefined
     }
   }
   useEffect(() => {
@@ -38,6 +46,7 @@ export function DesignWorkbench({ onAsk }: { onAsk: (prompt: string) => void }) 
   }, [])
   async function apply(command: EditCommand) {
     if (!state || !mounted.current || writing.current) return false
+    pendingRead.current = undefined
     writing.current = true
     setBusy(true)
     setError('')
@@ -54,7 +63,8 @@ export function DesignWorkbench({ onAsk }: { onAsk: (prompt: string) => void }) 
       if (mounted.current) setBusy(false)
     }
   }
-  if (!state) return <section role="status">{error || '正在载入本地户型…'} {error && <button onClick={refresh}>重新载入</button>}</section>
+  if (loadError) return <section role="alert">{loadError} <button type="button" onClick={() => void refresh(true)}>重新载入</button></section>
+  if (!state) return <section role="status">正在载入本地户型…</section>
   const scheme = state.designs.find(item => item.id === openedId)
   if (!scheme) return <section className="ih-design" aria-label="户型方案">
     <style>{css}</style>

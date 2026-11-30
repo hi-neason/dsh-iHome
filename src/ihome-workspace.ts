@@ -110,6 +110,7 @@ export function moduleSessionPrompt(state: WorkspaceState, sessionId: string | u
   if (!module) return ''
   const intro = '当前选择的 iHome 工作台为「' + module.title + '」。这表示本轮可优先关注的领域，用户当前问题及 / 点名专家优先于工作台选择。' + roleInstructions[module.id]
   if (module.id === 'tasks') return intro + '设备本地日期为 ' + new Date().toLocaleDateString('sv-SE') + '。用户可以在右侧工作台的任务列表和日历中查看或直接编辑任务。'
+  if (module.id === 'design') return intro + '用 ihome_read_design 读取当前方案和 revision，通过 ihome_propose_design 在本对话确认并保存模型修改。源码较长时拆成工程模块，已有工程只提交改动的文件。保存失败时向业主说明工具报错；不要通过终端或脚本直接改写 DSH 的方案存档。'
   if (module.id === 'quotes') return intro + '用 ihome_read_quotes 读取当前选商记录、版本和 revision。根据业主原件或原话整理建议，使用 ihome_propose_quote 在本对话确认后保存。'
   if (module.id === 'budget') return intro + '先用 ihome_read_expenses 读取账本和 revision，以业主确认的实际交易记账。用 ihome_propose_expense 在主对话确认后保存，右侧工作台展示已入账流水和汇总。'
   if (module.id === 'fengshui') return intro + '需要参考已保存的方案时用 ihome_read_design。图中没有标明的朝向须向业主核实，评议结束后由业主决定是否请户型设计师改图。'

@@ -126,3 +126,105 @@ test('polling an unchanged design revision omits project sources from the respon
   assert.equal(changed.status, 200)
   assert.equal((await changed.json()).revision, 1)
 })
+
+async function invalidStorageFixture(openFailure) {
+  const initial = (await fixture()).service.read()
+  const routes = new Map()
+  let failure = openFailure, state = initial, service, cleanup, opens = 0, writes = 0, closes = 0, beforeOpen
+  const ctx = {
+    storageDomain: { async open() {
+      opens++
+      await beforeOpen?.()
+      if (failure) throw failure
+      return { table: () => ({
+        get: () => state,
+        async put(_id, value) { writes++; state = value },
+        async update(_id, transform) { writes++; state = transform(state); return state },
+      }), async close() { closes++ } }
+    } },
+    provide(_name, value) { service = value; return () => {} },
+    connection: { fetch: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path) } } },
+    async effect(setup) { cleanup = await setup() },
+  }
+  await mountDesigns(ctx)
+  const fetch = (suffix = '', init) => routes.get('/api/ihome/designs').fetch(new Request('http://localhost/api/ihome/designs' + suffix, init))
+  return { service, fetch, routes, initial, state: () => state, opens: () => opens, writes: () => writes, closes: () => closes,
+    repair() { failure = undefined }, delay(callback) { beforeOpen = callback }, cleanup: () => cleanup() }
+}
+function invalidRecord() {
+  return Object.assign(new Error("domain 'ihome_designs': stored record 'home' in table 'projects' does not match its schema", {
+    cause: new Error('源码楼层不能同时包含旧墙体、门窗或构件。'),
+  }), { name: 'DomainError', code: 'invalid-record', detail: { table: 'projects', key: 'home' } })
+}
+
+test('invalid stored designs retain their routes and return 503 without changing or resetting data', async () => {
+  const f = await invalidStorageFixture(invalidRecord())
+  assert.ok(f.routes.has('/api/ihome/design-project-preview'))
+  for (let index = 0; index < 2; index++) {
+    const response = await f.fetch()
+    assert.equal(response.status, 503)
+    const body = await response.json()
+    assert.match(body.error, /设计存档.*校验/)
+    assert.match(body.error, /源码楼层/)
+  }
+  assert.equal(f.opens(), 1)
+  assert.throws(() => f.service.read(), /设计存档/)
+  await assert.rejects(f.service.change({ action: 'create', expectedRevision: 0 }), /设计存档/)
+  assert.equal((await f.fetch('', {method:'POST',body:JSON.stringify({action:'create',expectedRevision:0})})).status, 503)
+  assert.equal(f.writes(), 0)
+  assert.deepEqual(f.state(), f.initial)
+  await f.cleanup()
+  assert.equal(f.routes.size, 0)
+})
+
+test('explicit retry shares one open and recovers repaired designs without resetting revision or identity', async () => {
+  const f = await invalidStorageFixture(invalidRecord())
+  f.repair()
+  let release
+  f.delay(() => new Promise(resolve => { release = resolve }))
+  const first = f.fetch('?retry=1'), second = f.fetch('?retry=1')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(f.opens(), 2)
+  release()
+  assert.deepEqual((await Promise.all([first,second])).map(response => response.status), [200,200])
+  assert.deepEqual(f.service.read(), f.initial)
+  assert.equal(f.writes(), 0)
+  assert.equal((await f.fetch('?since=0')).status, 204)
+  assert.equal((await f.fetch('?retry=1')).status, 200)
+  assert.equal(f.opens(), 2)
+  await f.cleanup()
+  assert.equal(f.closes(), 1)
+})
+
+test('closing during retry releases the newly opened domain and refuses later access', async () => {
+  const f = await invalidStorageFixture(invalidRecord())
+  f.repair()
+  let release
+  f.delay(() => new Promise(resolve => { release = resolve }))
+  const retry = f.fetch('?retry=1')
+  await new Promise(resolve => setImmediate(resolve))
+  const closing = f.cleanup()
+  release()
+  assert.equal((await retry).status, 400)
+  await closing
+  assert.equal(f.closes(), 1)
+  assert.equal(f.writes(), 0)
+  assert.throws(() => f.service.read(), /已关闭/)
+})
+
+test('unrelated storage startup failures still reject component initialization', async () => {
+  await assert.rejects(invalidStorageFixture(Object.assign(new Error('backend unavailable'), {code:'backend-not-found'})), /backend unavailable/)
+})
+
+test('failed or aborted retries preserve the unavailable domain without creating a blank design', async () => {
+  const f = await invalidStorageFixture(invalidRecord())
+  assert.equal((await f.fetch('?retry=1')).status, 503)
+  assert.equal(f.opens(), 2)
+  const controller = new AbortController()
+  controller.abort()
+  assert.equal((await f.fetch('?retry=1', { signal: controller.signal })).status, 400)
+  assert.equal(f.opens(), 2)
+  assert.equal(f.writes(), 0)
+  assert.deepEqual(f.state(), f.initial)
+  await f.cleanup()
+})

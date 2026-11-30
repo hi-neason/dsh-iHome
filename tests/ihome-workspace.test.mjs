@@ -150,6 +150,8 @@ test('workbench context follows the current selection and gives direct user requ
   assert.match(moduleSessionPrompt(state, 'chat'), /用户当前问题及 \/ 点名专家优先/)
   state.selectedModules.chat = 'design'
   assert.match(moduleSessionPrompt(state, 'chat'), /「户型设计师」/)
+  assert.match(moduleSessionPrompt(state, 'chat'), /ihome_read_design.*ihome_propose_design/)
+  assert.doesNotMatch(moduleSessionPrompt(state, 'chat'), /ihome_propose_need/)
   assert.doesNotMatch(moduleSessionPrompt(state, 'chat'), /「需求分析师」/)
   assert.match(moduleSessionPrompt(state, 'tasks'), /ihome_propose_task/)
   assert.match(moduleSessionPrompt(state, 'quotes'), /报价与合同[\s\S]*ihome_read_quotes[\s\S]*ihome_propose_quote/)

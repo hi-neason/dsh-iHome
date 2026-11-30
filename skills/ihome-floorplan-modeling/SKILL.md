@@ -48,6 +48,8 @@ export async function createScene({ scene, floors }) {
 
 ## 保存与修改
 
+方案存档由 DSH 宿主管理。对话里的修改通过 ihome_propose_design 保存。源码较长时按建筑、家具或景观拆成模块，只提交本次改动的文件。工具失败时依据错误修正提案，不要用脚本直接改写磁盘存档。
+
 已有打开的命名方案，即使空白，也使用 edit。初始化示例：
 
 ```json
