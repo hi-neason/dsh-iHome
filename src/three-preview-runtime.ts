@@ -103,6 +103,7 @@ async function start() {
     return assets[parts.join('/')] ?? url
   })
   for (const [name, source] of Object.entries(payload.project.files)) imports['@ihome/project/' + name] = moduleURL(source)
+  for (const [name, source] of Object.entries(payload.project.libraries ?? {})) imports[name] = moduleURL(source)
   const importMap = document.createElement('script')
   importMap.type = 'importmap'
   importMap.textContent = JSON.stringify({ imports })

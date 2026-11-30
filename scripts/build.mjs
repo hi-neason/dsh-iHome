@@ -1,14 +1,16 @@
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { threePreviewPlugin } from './three-preview-build.mjs'
+import { buildThreeAddonLibrary } from './three-addon-library.mjs'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+await buildThreeAddonLibrary()
 
 // The local JS parser loads on first use. Ship the compiler with the plugin so
 // an installed DSH profile never needs npm or a platform-specific executable.
 await build({
   entryPoints: ['src/three-project-compiler.ts'], outfile: 'dist/three-project-compiler.cjs',
-  bundle: true, platform: 'node', format: 'cjs', minify: true,
+  bundle: true, platform: 'node', format: 'cjs', minify: true, define: { 'import.meta.url': 'undefined' },
 })
 
 await build({

@@ -16,6 +16,7 @@
   "files": [
     "dist/index.js",
     "dist/three-project-compiler.cjs",
+    "dist/three-addons",
     "dist/client.js",
     "dist/expert-team-preset.js",
     "cordis.patch.yml",

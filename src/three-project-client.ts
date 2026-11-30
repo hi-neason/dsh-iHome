@@ -4,6 +4,7 @@ import type { ThreeProject } from './three-project.ts'
 
 export interface PreparedThreeProject extends ThreeProject {
   assetUrls?: Record<string, string>
+  libraries?: Record<string, string>
 }
 
 function asDataUrl(blob: Blob): Promise<string> {

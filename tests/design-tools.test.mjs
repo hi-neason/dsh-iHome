@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import { fileURLToPath } from 'node:url'
 import { iHomeWorkspacePath } from '../src/ihome-workspace-path.ts'
-const bundle = await build({ stdin: { contents: "export * from './src/design-tools.ts'; export * from './src/design-model.ts'", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', write: false, banner: { js: "import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; const __filename = fileURLToPath(" + JSON.stringify(import.meta.url) + "); const require = createRequire(" + JSON.stringify(import.meta.url) + ");" } })
+const bundle = await build({ stdin: { contents: "export * from './src/design-tools.ts'; export * from './src/design-model.ts'", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', write: false, banner: { js: "import { createRequire } from 'node:module'; const __filename = " + JSON.stringify(fileURLToPath(import.meta.url)) + "; const require = createRequire(" + JSON.stringify(import.meta.url) + ");" } })
 const { mountDesignTools, prepareDesignProposal, createDesignState, applyDesignCommand } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`)
 const execution = () => ({ agent: { session: { header: { cwd: iHomeWorkspacePath() } } }, signal: new AbortController().signal })
 async function fixture(answer = '接受', onAsk = () => {}) {

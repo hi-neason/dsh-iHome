@@ -1,8 +1,11 @@
+import { canonicalThreeAddon, loadThreeAddonLibraries } from './three-addon-library.ts'
 import { validateThreeProject, type ThreeProject } from './three-project.ts'
 
 const builtin = new Set(['three', 'three/addons/controls/OrbitControls.js', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/loaders/GLTFLoader.js'])
 
-function resolveImport(project: ThreeProject, file: string, specifier: string): string {
+function resolveImport(project: ThreeProject, file: string, specifier: string, addons: Set<string>): string {
+  const addon = canonicalThreeAddon(specifier)
+  if (addon) { addons.add(addon); return addon }
   if (builtin.has(specifier)) return specifier
   if (!specifier.startsWith('./') && !specifier.startsWith('../')) {
     throw new Error('未提供本地模块 ' + specifier + '。可以使用 three、内置 addons 或工程内的相对路径。')
@@ -22,7 +25,10 @@ function resolveImport(project: ThreeProject, file: string, specifier: string): 
 }
 
 /** Parse only. Project modules execute in the isolated preview, never on the DSH host. */
-export async function prepareProjectModules(input: ThreeProject): Promise<ThreeProject> {
+export interface PreparedThreeProject extends ThreeProject { libraries?: Record<string,string> }
+export async function prepareProjectModules(input: ThreeProject, options: { libraryDirectory?: string } = {}): Promise<PreparedThreeProject> {
+  const moduleAddons = new Map<string, Set<string>>()
+  const moduleImports = new Map<string, Set<string>>()
   const project = validateThreeProject(input)
   const { default: ts } = await import('typescript')
   const output: Record<string, string> = {}
@@ -35,6 +41,10 @@ export async function prepareProjectModules(input: ThreeProject): Promise<ThreeP
     getDirectories: () => [], getCanonicalFileName: path => path, useCaseSensitiveFileNames: () => true, getNewLine: () => '\n',
   })
   for (const [path, source] of sources) {
+    const addons = new Set<string>()
+    const dependencies = new Set<string>()
+    moduleAddons.set(path, addons)
+    moduleImports.set(path, dependencies)
     const position = (offset: number) => {
       const { line, character } = source.getLineAndCharacterOfPosition(offset)
       return path + ':' + (line + 1) + ':' + (character + 1)
@@ -49,7 +59,7 @@ export async function prepareProjectModules(input: ThreeProject): Promise<ThreeP
             base.name.text === 'url' && ts.isMetaProperty(base.expression) && base.expression.keywordToken === ts.SyntaxKind.ImportKeyword) {
           const start = node.getStart(source)
           try {
-            const resolved = resolveImport(project, path, relative.text)
+            const resolved = resolveImport(project, path, relative.text, addons)
             if (!resolved.startsWith('@ihome/asset/')) throw new Error('此 URL 需要工程内本地素材。')
             edits.push({ start, end: node.end, text: 'new URL(globalThis.__ihomeProjectAssets[' + JSON.stringify(resolved.slice('@ihome/asset/'.length)) + '])' })
           } catch (error) {
@@ -65,7 +75,8 @@ export async function prepareProjectModules(input: ThreeProject): Promise<ThreeP
         const start = specifier.getStart(source)
         if (!ts.isStringLiteralLike(specifier)) throw new Error(position(start) + ' 动态 import 需要明确的工程文件名。')
         try {
-          const target = resolveImport(project, path, specifier.text)
+          const target = resolveImport(project, path, specifier.text, addons)
+          if (target.startsWith('@ihome/project/')) dependencies.add(target.slice('@ihome/project/'.length))
           if (target !== specifier.text) edits.push({ start, end: specifier.end, text: JSON.stringify(target) })
         } catch (error) {
           throw new Error(position(start) + ' ' + (error instanceof Error ? error.message : String(error)))
@@ -82,5 +93,14 @@ export async function prepareProjectModules(input: ThreeProject): Promise<ThreeP
     }
     output[path] = chunks.join('') + source.text.slice(offset)
   }
-  return { ...project, files: output }
+  const addons = new Set<string>(), visited = new Set<string>()
+  function collect(path: string): void {
+    if (visited.has(path)) return
+    visited.add(path)
+    for (const id of moduleAddons.get(path) ?? []) addons.add(id)
+    for (const dependency of moduleImports.get(path) ?? []) collect(dependency)
+  }
+  collect(project.entry)
+  const libraries = await loadThreeAddonLibraries(addons, options.libraryDirectory)
+  return { ...project, files: output, ...(Object.keys(libraries).length ? {libraries} : {}) }
 }

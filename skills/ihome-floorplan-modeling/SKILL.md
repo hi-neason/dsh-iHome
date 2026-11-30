@@ -64,4 +64,4 @@ export async function createScene({ scene, floors }) {
 
 工程可有 `project.assets`，将最多32个相对素材路径映射到已保存的本地 `sha256:...` 编号，例如 `{"textures/wood.jpg":"sha256:真实哈希"}`。只接受 PNG/JPG/JPEG/WebP/GLB；路径必须规范且不与其它文件重名。读取设计会返回路径与编号，修改源码或入口时保留该映射，不能猜造哈希或改成远端URL。
 
-可写 `import wood from './textures/wood.jpg'`，然后 `new THREE.TextureLoader().loadAsync(wood)`；也可以使用 `new URL('./textures/wood.jpg', import.meta.url)`。GLB 使用内置 `import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'`，将本地素材导入得到的地址传给 `loadAsync`。素材路径相对引用它的模块，必须在assets中真实存在。仅承诺内置Three及已提供的addons和本地文件，不承诺任意外部npm依赖。导出iHome工程时会携带素材字节，可在另一台本机导入。
+可写 `import wood from './textures/wood.jpg'`，然后 `new THREE.TextureLoader().loadAsync(wood)`；也可以使用 `new URL('./textures/wood.jpg', import.meta.url)`。GLB 使用内置 `import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'`，将本地素材导入得到的地址传给 `loadAsync`。素材路径相对引用它的模块，必须在assets中真实存在。可用本地 Three.js WebGL 扩展，如 RoomEnvironment、RoundedBoxGeometry、EffectComposer、RenderPass 和 UnrealBloomPass；使用 three/addons/...js，兼容 three/examples/jsm/...js。需要完全控制后期渲染循环时使用自启动入口。浏览器离线运行，只引用随工程提供的文件或可离线加载的扩展，避免 CDN、Worker、外置解码器以及依赖 WebGPU 的模块。导出iHome工程时会携带素材字节，可在另一台本机导入。
