@@ -30,6 +30,11 @@
 .ih-viewer-empty h3 { font-size:1.12rem; font-weight:650; }
 .ih-viewer-empty p { color:var(--ih-muted); }
 
+.ih-design .ih-courtyard-example { display:flex; align-items:center; gap:13px; width:100%; min-width:0; padding:0 14px 0 0; overflow:hidden; text-align:start; border:1px solid var(--ih-line); background:var(--ih-surface); color:var(--ih-ink); }
+.ih-courtyard-example img { width:clamp(86px,26%,140px); height:81px; object-fit:cover; }
+.ih-courtyard-example strong,.ih-courtyard-example small { display:block; }
+.ih-courtyard-example small { margin-top:5px; color:var(--ih-muted); }
+.ih-example-arrow { margin-inline-start:auto; }
 .ih-project-source { min-width:0; padding:10px; border:1px solid var(--ih-line); border-radius:8px; }
 .ih-project-source select { max-width:80%; }
 .ih-project-source pre { padding:8px; margin:6px 0 0; max-height:15rem; overflow:auto; font:12px/1.55 ui-monospace,monospace; background:var(--ih-soft); }

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { ArchiveDialog } from './ArchiveDialog'
 import { DesignProjectFiles } from './DesignProjectFiles'
-import type { DesignCommand, DesignScheme } from './design-model'
+import { createEmptyModel, type DesignCommand, type DesignScheme } from './design-model'
+import { courtyardProject } from './design-example'
+import courtyardImage from './assets/courtyard-example.webp'
 
-type NameAction = 'create' | 'copy' | 'rename'
-const titles = { create: '新建方案', copy: '复制方案', rename: '重命名方案' }
+type NameAction = 'create' | 'copy' | 'rename' | 'example'
+const titles = { example: '从庭院示例新建方案', create: '新建方案', copy: '复制方案', rename: '重命名方案' }
 
 export function DesignList({ schemes, busy, error, open, change }: {
   schemes: DesignScheme[], busy: boolean, error: string, open(id: string): void,
@@ -14,7 +16,7 @@ export function DesignList({ schemes, busy, error, open, change }: {
   const [name, setName] = useState('')
   const [expandedId, setExpandedId] = useState<string>()
   function editName(action: NameAction, scheme?: DesignScheme) {
-    const suggested = action === 'copy' ? scheme!.name.slice(0, 156) + ' 副本' : scheme?.name ?? ''
+    const suggested = action === 'example' ? '庭院住宅' : action === 'copy' ? scheme!.name.slice(0, 156) + ' 副本' : scheme?.name ?? ''
     setName(suggested)
     setDialog({ action, scheme })
   }
@@ -34,13 +36,20 @@ export function DesignList({ schemes, busy, error, open, change }: {
           <DesignProjectFiles disabled={busy} scheme={scheme} />
         </div>}
       </li>)}</ul>
+    <button type="button" className="ih-courtyard-example" disabled={busy} onClick={() => editName('example')}>
+      <img src={courtyardImage} alt="" width="116" height="82" />
+      <span><strong>庭院住宅示例</strong><small>从示例新建方案</small></span>
+      <span className="ih-example-arrow" aria-hidden="true">↗</span>
+    </button>
     {error && !dialog && <p role="alert">{error}</p>}
     {dialog && <ArchiveDialog title={titles[dialog.action]} busy={busy} onDismiss={() => setDialog(undefined)}>
       <form className="ih-design-form" onSubmit={async event => {
         event.preventDefault()
         const trimmed = name.trim()
         if (!trimmed) return
-        const ok = await change({ action: dialog.action, name: trimmed, ...(dialog.scheme && { designId: dialog.scheme.id }) })
+        const ok = dialog.action === 'example'
+          ? await change({ action: 'create', name: trimmed, model: { ...createEmptyModel(), project: courtyardProject } })
+          : await change({ action: dialog.action, name: trimmed, ...(dialog.scheme && { designId: dialog.scheme.id }) })
         if (ok) setDialog(undefined)
       }}><fieldset disabled={busy}>
         <label>方案名称<input required maxLength={160} value={name} onChange={event => setName(event.target.value)} /></label>
