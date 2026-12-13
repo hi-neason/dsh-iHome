@@ -1,3 +1,4 @@
+import { assessDesign } from './fengshui-assessment'
 import { validateThreeProjectPath } from './three-project'
 import type { ArchiveHostContext, ArchiveTool } from './archive-host'
 import type { IHomeDesignsService } from './design-host'
@@ -122,7 +123,12 @@ export async function mountDesignTools(ctx: DesignToolsContext): Promise<void> {
       if (!allowedExpertTools(execution).has(tool.name)) throw new Error('当前上下文不能使用此设计工具。')
       return tool.execute(args, execution)
     } }, { when: context => allowedExpertTools(context).has(tool.name) })
-    const disposers = [register({ name: 'ihome_read_design', description: '读取本机户型设计目录、当前 revision 和所选模型。默认当前方案；可指定 designId。返回完整 model.project.entry/files 以供按文件修改。新模型用真实 ES 模块，导入 three 或相对工程文件，入口导出 createScene({scene,renderer,camera,floors})；可async并返回update/dispose；独立启动main.js也支持，但自管相机/楼层/导出。旧楼层source仅兼容读取。',
+    const disposers = [register({
+      name: 'ihome_analyze_fengshui',
+      description: '只读核对结构化方案的门窗、床位、灶水、视线等空间关系及候选位置。默认当前方案首层，源码工程请另看实际俯视图。',
+      parameters: { type: 'object', additionalProperties: false, properties: { designId: { type: 'string' }, floorId: { type: 'string' } } },
+      output, async execute(args) { return assessDesign(ctx.ihomeDesigns.read(), args) },
+    }), register({ name: 'ihome_read_design', description: '读取本机户型设计目录、当前 revision 和所选模型。默认当前方案；可指定 designId。返回完整 model.project.entry/files 以供按文件修改。新模型用真实 ES 模块，导入 three 或相对工程文件，入口导出 createScene({scene,renderer,camera,floors})；可async并返回update/dispose；独立启动main.js也支持，但自管相机/楼层/导出。旧楼层source仅兼容读取。',
       parameters: { type: 'object', additionalProperties: false, properties: {
         designId: { type: 'string' }, listFiles: { type: 'boolean', description: '先看入口、楼层和文件清单，省略源码正文。' },
         file: { type: 'string', description: '只读取这个工程文件的源码。' },

@@ -1,0 +1,40 @@
+.fs-family>fieldset,.fs-family-person,.fs-family-advice,.fs-family-harmony { display:grid; gap:16px; grid-template-columns:minmax(0,1fr) }
+.fs-family-heading { position:relative; border-block:1px solid var(--rule); padding:22px 54px 22px 0; overflow:hidden }
+.fs-family-heading>span { color:var(--stamp); letter-spacing:.17em; font-size:11px }
+.fs-family-heading h2 { font:500 clamp(22px,5.5cqi,32px)/1.55 var(--display); margin:8px 0 }
+.fs-family-heading p { color:var(--quiet); font-size:13px }
+.fs-family-heading i { position:absolute; right:0; top:22px; border:1px solid var(--stamp); border-radius:2px; padding:4px 7px; color:var(--stamp); font:24px/1.4 var(--display) }
+.fs-family-toolbar,.fs-family-tabs,.fs-family-needs { display:flex; flex-wrap:wrap; gap:9px }
+.fs-root .fs-family-tabs button { padding:8px 14px; border:1px solid var(--rule); border-radius:50px; font-size:13px }
+.fs-root .fs-family-tabs button[aria-pressed=true] { background:var(--jade); color:var(--paper); border-color:var(--jade) }
+.fs-family-person { padding:18px; background:var(--sheet); border:1px solid var(--rule); border-radius:12px }
+.fs-family-person .fs-row label { flex:1 }
+.fs-family .fs-family-needs label { font-size:12px; font-weight:400; display:flex; align-items:center; gap:6px }
+.fs-family-needs input[type=checkbox] { width:16px!important; height:16px; padding:0!important; accent-color:var(--jade); flex:none }
+.fs-family :is(details>summary) { cursor:pointer; color:var(--jade); font-weight:600; padding:8px 0; font-size:13px }
+.fs-family details p { font-size:13px; color:var(--quiet) }
+.fs-family-birth { border-top:1px solid var(--rule); padding-top:5px }
+.fs-family-birth>.fs-date-fields,.fs-family-birth>.fs-pillars { margin:12px 0 }
+.fs-elements { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin:15px 0 }
+.fs-elements>div { display:grid; justify-items:center; gap:3px; font-size:12px }
+.fs-elements meter { width:100%; height:5px; accent-color:var(--jade) }
+.fs-elements b { font-weight:500 }
+.fs-family-rooms { border-block:1px solid var(--rule); padding:8px 0 }
+.fs-family-rooms section { padding:14px 0; border-bottom:1px dashed var(--rule); display:grid; gap:12px }
+.fs-family-rooms>button { margin-top:14px }
+.fs-family-rooms section .fs-row input { flex:1 }
+.fs-family-advice { padding:20px; border:1px solid var(--rule); border-radius:12px; background:var(--sheet); box-shadow:var(--shadow) }
+.fs-family-advice h3 { color:var(--stamp); font-size:12px; border-top:1px solid var(--rule); padding-top:14px; margin:3px 0 0 }
+.fs-family-advice p,.fs-family-harmony p,.fs-family-harmony li { font-size:13px; line-height:1.8 }
+.fs-family-rank { display:grid; gap:6px }
+.fs-family-rank>span { display:flex; justify-content:space-between; gap:10px; font-size:12px; color:var(--quiet) }
+.fs-family-rank b { font-weight:400 }
+.fs-family-palette { display:flex; overflow:hidden; height:64px; border-radius:6px; border:1px solid var(--rule) }
+.fs-family-palette span { flex:1 }.fs-family-palette span:last-child { flex:2 }
+.fs-family-harmony ol { margin:0; padding-left:19px }.fs-family-harmony li+li { margin-top:5px }
+.fs-family-consult { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+.fs-family-consult .fs-secondary { padding:10px; height:auto; font-size:12px; text-align:left }
+.fs-family-save { border-top:1px solid var(--rule); padding-top:18px; display:flex; gap:12px; align-items:center }
+.fs-family-save>div { flex:1; display:grid; gap:4px;font-size:13px }.fs-family-save>button { flex-shrink:0 }
+.fs-family details img { width:100%; display:block; border-radius:10px; margin-top:10px }
+@container(max-width:350px) { .fs-family-save { align-items:stretch; flex-direction:column }.fs-family-consult { grid-template-columns:1fr } }

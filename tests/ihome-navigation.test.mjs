@@ -161,3 +161,109 @@ test('reopening the design workbench returns to its scheme directory within the 
   assert.ok(f.navigation.getSnapshot().designEntries.manual > first)
   assert.ok(f.calls.every(call => call[0] === 'tab'))
 })
+
+test('explicit expert draft preserves existing user text without swallowing the slash command', async t => {
+  const f = fixture(t, normal)
+  f.select('manual')
+  f.ctx.conversation.input.requestDraftInitialization = (binding, options) => {
+    assert.equal(options.whenDraftExists, 'keep')
+    return 'preserved'
+  }
+  await assert.rejects(f.navigation.prepareDraft('manual', '/风水大师 看图', 'keep'), /已为你保留/)
+  assert.deepEqual(f.calls.at(-1), ['release'])
+})
+
+const checkImage = () => new Blob([Uint8Array.from([255,216,255,0,17])], { type:'image/jpeg' })
+function enableCheckSubmission(f, options = {}) {
+  const session = {
+    getSnapshot: () => ({ openState:'open', removed:false, subagent:null }),
+    beginSubmission(input) {
+      f.calls.push(['submission',input])
+      return { requestId:'check-request', abandon() { f.calls.push(['abandon']) } }
+    },
+    async prompt(...args) {
+      f.calls.push(['prompt',...args])
+      if (options.error) throw new Error(options.error)
+      return options.result ?? { ok:true, value:{accepted:true} }
+    },
+  }
+  f.ctx.sessions.retain = id => ({ ready: Promise.resolve({ sessionId:id, session }), release() { f.calls.push(['release']) } })
+  f.select('manual')
+  return session
+}
+
+test('a check submits its own image and text through the current session without touching the composer', async t => {
+  const f = fixture(t, normal)
+  enableCheckSubmission(f)
+  f.ctx.conversation.input.requestDraftInitialization = () => { throw new Error('must preserve composer') }
+  const prompt = '/风水大师 执行户型检查'
+  await f.navigation.sendCheck('manual',prompt,checkImage())
+  const call = f.calls.find(c => c[0] === 'prompt')
+  assert.deepEqual(call.slice(2),['queue',undefined,'check-request'])
+  assert.deepEqual(call[1],[{type:'text',text:prompt},{type:'image',mediaType:'image/jpeg',data:'/9j/ABE=',name:'户型图.jpg'}])
+  assert.equal(f.calls[0][1].attachments[0].value.previewUrl,'data:image/jpeg;base64,/9j/ABE=')
+  assert.deepEqual(f.calls.at(-1),['release'])
+  assert.equal(f.calls.filter(c => c[0] === 'submission').length,1)
+})
+
+test('check admission failures retire the pending echo and release the session', async t => {
+  for (const options of [{error:'transport closed'},{result:{ok:false,error:{message:'model unavailable'}}}]) {
+    const f = fixture(t, normal)
+    enableCheckSubmission(f,options)
+    await assert.rejects(f.navigation.sendCheck('manual','检查',checkImage()),/transport closed|model unavailable/)
+    assert.deepEqual(f.calls.slice(-2),[['abandon'],['release']])
+  }
+})
+
+test('check submissions reject stale or non-root sessions before sending', async t => {
+  const f = fixture(t, normal)
+  const session = enableCheckSubmission(f)
+  await f.navigation.initialize()
+  f.workspace.archivedSessionIds.push('manual')
+  await assert.rejects(f.navigation.sendCheck('manual','检查',checkImage()),/已归档/)
+  f.workspace.archivedSessionIds.length = 0
+  const pending = Promise.withResolvers()
+  f.ctx.sessions.retain = id => ({ready:pending.promise,release(){f.calls.push(['release'])}})
+  const send = f.navigation.sendCheck('manual','检查',checkImage())
+  await Promise.resolve()
+  f.select('existing')
+  pending.resolve({sessionId:'manual',session})
+  await assert.rejects(send,/已切换/)
+  assert.equal(f.calls.some(c => c[0] === 'prompt'),false)
+  assert.deepEqual(f.calls.at(-1),['release'])
+})
+
+test('an observed admission succeeds even when the prompt receipt remains open', async t => {
+  const f = fixture(t, normal)
+  const session = enableCheckSubmission(f)
+  let accept
+  session.beginSubmission = input => { accept=input.onAccept;return {requestId:'check-request',abandon(){throw new Error('already accepted')}} }
+  session.prompt = async () => { accept(); return await new Promise(()=>{}) }
+  await f.navigation.sendCheck('manual','检查',checkImage())
+  assert.deepEqual(f.calls.at(-1),['release'])
+})
+
+test('a check cannot target an external, removed, or child session or use an invalid image', async t => {
+  const f = fixture(t, normal)
+  const session = enableCheckSubmission(f)
+  f.rows.child = {cwd:path,parentId:'manual',origin:'subagent',retainedBy:{}}
+  for (const id of ['other','child','missing']) await assert.rejects(f.navigation.sendCheck(id,'检查',checkImage()),/已归档、移除或不在/)
+  for (const image of [new Blob(),new Blob(['png'],{type:'image/png'})]) await assert.rejects(f.navigation.sendCheck('manual','检查',image),/无效/)
+  session.getSnapshot = () => ({openState:'open',removed:true,subagent:null})
+  await assert.rejects(f.navigation.sendCheck('manual','检查',checkImage()),/尚未就绪/)
+  assert.equal(f.calls.some(c=>c[0] === 'prompt'),false)
+})
+
+test('a joint review submits ordered previews in one message, without sending filenames', async t => {
+  const f = fixture(t, normal)
+  enableCheckSubmission(f)
+  const second = new File(['photo'],'私人照片.jpg',{type:'image/jpeg'})
+  await f.navigation.sendCheck('manual','联查',[checkImage(),second])
+  const parts = f.calls.find(c => c[0] === 'prompt')[1].slice(1)
+  assert.deepEqual(parts.map(p=>p.name),['装修图1.jpg','装修图2.jpg'])
+  assert.deepEqual(parts.map(p=>p.data),['/9j/ABE=', btoa('photo')])
+  assert.equal(f.calls.filter(c=>c[0]==='submission').length,1)
+  for (const images of [[], Array(9).fill(second), [second,new Blob(['bad'])]])
+    await assert.rejects(f.navigation.sendCheck('manual','联查',images))
+  assert.equal(f.calls.filter(c=>c[0]==='prompt').length,1)
+})

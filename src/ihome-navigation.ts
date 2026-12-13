@@ -3,7 +3,21 @@ import { requestIHome } from './ihome-http.ts'
 import type { IHomeWorkspace, IHomeModuleSession } from './ihome-workspace.ts'
 
 export const workbenchKind = 'ihome-workbench'
-interface Binding { sessionId: string }
+interface Binding {
+  sessionId: string
+  session: {
+    getSnapshot(): { openState: string, removed: boolean, subagent: unknown | null }
+    beginSubmission(input: {
+      mode: 'queue', text: string,
+      attachments: { type: 'image', value: { previewUrl: string, name: string } }[],
+      onAccept(): void,
+    }): { requestId: string, abandon(): void }
+    prompt(content: ({ type: 'text', text: string } | { type: 'image', mediaType: string, data: string, name: string })[],
+      mode: 'queue', signal: undefined, requestId: string): Promise<
+        { ok: true, value: { accepted: true } } | { ok: false, error: { message: string } }
+      >
+  }
+}
 interface SessionRow {
   cwd?: string
   parentId?: string
@@ -27,7 +41,7 @@ export interface NavigationContext {
     }
   }
   conversation: { input: { requestDraftInitialization(binding: Binding, options: {
-    prompt: string, whenDraftExists: 'append'
+    prompt: string, whenDraftExists: 'append' | 'keep'
   }): string } }
 }
 
@@ -115,7 +129,7 @@ export function createIHomeNavigation(ctx: NavigationContext) {
         await new Promise(resolve => setTimeout(resolve, 16))
       }
     },
-    async prepareDraft(sessionId: string, prompt: string) {
+    async prepareDraft(sessionId: string, prompt: string, whenDraftExists: 'append' | 'keep' = 'append') {
       await initialize()
       assertAvailable(sessionId)
       const reference = ctx.sessions.retain(sessionId, { source: 'ihome' })
@@ -123,8 +137,51 @@ export function createIHomeNavigation(ctx: NavigationContext) {
         const binding = await reference.ready
         if (disposed) return
         assertAvailable(sessionId)
-        if (ctx.conversation.input.requestDraftInitialization(binding, { prompt, whenDraftExists: 'append' }) === 'blocked')
+        const result = ctx.conversation.input.requestDraftInitialization(binding, { prompt, whenDraftExists })
+        if (result === 'preserved') throw new Error('对话里还有未发送的草稿，已为你保留。请先处理原草稿，再带到对话。')
+        if (result === 'blocked')
           throw new Error('当前会话暂时无法填写草稿，请稍后重试。')
+      } finally { reference.release() }
+    },
+    async sendCheck(sessionId: string, text: string, input: Blob | Blob[]) {
+      const images = Array.isArray(input) ? input : [input]
+      if (!text.trim() || !images.length || images.length > 8 || images.some(image => image.type !== 'image/jpeg' || !image.size || image.size > 12 * 1024 * 1024))
+        throw new Error('检测任务或户型图无效，请重新选择图片。')
+      await initialize()
+      const checkSession = () => {
+        assertAvailable(sessionId)
+        if (disposed || currentSession() !== sessionId) throw new Error('当前对话已切换，请回到原对话重新发起检测。')
+      }
+      checkSession()
+      const reference = ctx.sessions.retain(sessionId, { source: 'ihome' })
+      let submission: ReturnType<Binding['session']['beginSubmission']> | undefined
+      try {
+        const binding = await reference.ready
+        const parts = await Promise.all(images.map(async (image,index) => {
+          const bytes = new Uint8Array(await image.arrayBuffer())
+          let binary = ''
+          for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768))
+          return { type:'image' as const, mediaType:image.type, data:btoa(binary),
+            name:images.length === 1 ? '户型图.jpg' : '装修图' + (index + 1) + '.jpg' }
+        }))
+        checkSession()
+        const state = binding.session.getSnapshot()
+        if (binding.sessionId !== sessionId || state.openState !== 'open' || state.removed || state.subagent !== null)
+          throw new Error('当前会话尚未就绪，请稍后重新发起检测。')
+        let accepted!: () => void
+        const acceptance = new Promise<void>(resolve => { accepted = resolve })
+        submission = binding.session.beginSubmission({ mode: 'queue', text,
+          attachments: parts.map(({data,name}) => ({ type: 'image', value: { previewUrl: 'data:image/jpeg;base64,' + data, name } })),
+          onAccept: accepted,
+        })
+        const result = await Promise.race([
+          binding.session.prompt([{ type: 'text', text }, ...parts], 'queue', undefined, submission.requestId),
+          acceptance,
+        ])
+        if (result && !result.ok) throw new Error(result.error.message || '检测任务发送失败，请重试。')
+      } catch (error) {
+        submission?.abandon()
+        throw error
       } finally { reference.release() }
     },
   }

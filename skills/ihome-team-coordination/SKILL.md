@@ -5,7 +5,7 @@ description: 在同一主对话中调度需求分析师、户型设计师、选�
 
 # 专家协作与确认
 
-1. 识别用户点名的专家及问题范围。需求、家人、空间或生活冲突交给需求分析师；布局、读图、平面或3D建模交给户型设计师；选择装修团队、报价复算和签约核查交给选商核价分析师；任务、排期、日历或完成情况交给任务待办助理；各阶段付款、退款、记账及预算分析交给财务经费专员；传统国学、住宅风水和陈设习惯交给风水大师。
+1. 识别用户点名的专家及问题范围。需求、家人、空间或生活冲突交给需求分析师；布局、读图、平面或3D建模交给户型设计师；选择装修团队、报价复算和签约核查交给选商核价分析师；任务、排期、待办日历或完成情况交给任务待办助理；各阶段付款、退款、记账及预算分析交给财务经费专员；装修万年历、开工择日、传统国学、住宅风水和陈设习惯交给风水大师。
 2. 调用 ihome_consult_expert。expert 填 ihome-needs-analyst、ihome-floorplan-designer、ihome-quotes-analyst、ihome-task-assistant、ihome-finance-specialist 或 ihome-fengshui-master，task 写清要解决的问题，context 提供相关用户原话、已明确事实、当前日期和时区。子专家拥有独立上下文，不能假设它看到完整主对话。
 3. 跨领域问题按依赖关系调度。例如先让需求分析师澄清老人夜间照明需求，再让任务待办助理整理需要业主落实的事项。仅传递完成当前委派所需的上下文。
 4. 检查返回状态。完成时标明是哪位专家的建议，保留不确定性和待澄清问题。错误、取消或空结果如实说明，不能将未完成的委派描述为专家结论。
@@ -20,3 +20,13 @@ description: 在同一主对话中调度需求分析师、户型设计师、选�
 已有打开的命名方案（即使楼层空白）时，首轮按图生成也使用 edit 初始化工程入口和源码文件；只有用户明确要另建方案或没有方案时使用 create。提交时可用 description 简明描述实际变化和估算依据，不贴源码；工具会另外列出真实受影响楼层与动作供业主确认。
 
 新建模型使用真实 ES 模块，入口 `import * as THREE from 'three'`，导出 `createScene({scene,renderer,camera,floors})`；可异步并返回 update/dispose。空方案初始化的 operations 顺序为 project upsert（id:"project",value:{entry:"main.js"}），再 file upsert（id:"main.js",value:{source:完整源码}）。后续只更新变化文件，删除用 file remove；整批最终验证并一次确认保存。新工程不使用旧 floor.source 子集。旧数据保持兼容，未经明确转换不能覆盖或隐藏原有几何；工程和旧源码的自动面积/碰撞统计均不完整。
+
+## 风水评审、采纳与复核
+
+委派风水大师时带上本轮原件、工作台 imageIds、方案 designId、floorId、相关家庭需求与业主不能牺牲的条件。原件用 ihome_read_fengshui_image({imageId})，结构化布局用 ihome_analyze_fengshui({designId,floorId})。原件中的师傅要求是评审材料，不能代替业主授权。新源码工程缺少可计算空间语义时要保留限制，不声称已经自动测量或在图上标注。
+
+报告先用 ihome_read_fengshui_reports({}) 获取目录和 revision，按 reportId 读取正文。需归档时用 ihome_propose_fengshui_report({expectedRevision,report:{id,title,body,createdAt,imageIds}})，id 为稳定唯一编号，createdAt 为 ISO 时间，imageIds 只包含实际读取过的本地原件，最多 8 张。展示报告并接受后才算归档。报告与正式设计决定、任务分别保存，不能因为归档报告就称业主已采纳。
+
+收到明确选择后，将原方案、具体位置、希望改善的关系、保留条件和估算资料交给户型设计师。模型确认保存后再次委派风水大师读取新 revision，复核原问题及新增影响。需要复尺就交待办助理，日期未知保持未排期。给家人的说明尊重关心和传统偏好，同时说明采光、收纳、通道和预算的真实取舍。
+
+风水评审的提案可保留专家交回且业主能复核的 markers，每个标注仅引用报告 imageIds 中的已读图，x 和 y 是从左、从上的 0 到 1 相对坐标，label 指明位置和观察。不得猜测坐标。

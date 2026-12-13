@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { build } from 'esbuild'
 import { iHomeWorkspacePath } from '../src/ihome-workspace-path.ts'
-import { defaultPresetPreferences, presetSettingsView, EXPERT_TEAM_SETTINGS_ID, NEEDS_ANALYST_PRESET_ID, TASK_ASSISTANT_PRESET_ID } from '../src/agent-presets.ts'
+import { defaultPresetPreferences, presetSettingsView, EXPERT_TEAM_SETTINGS_ID, NEEDS_ANALYST_PRESET_ID, TASK_ASSISTANT_PRESET_ID, FENGSHUI_MASTER_SKILLS, FENGSHUI_MASTER_PRESET_ID } from '../src/agent-presets.ts'
 
 const bundle = await build({ entryPoints: ['src/expert-team-preset.ts'], bundle: true, platform: 'node', format: 'esm', loader: { '.md': 'text' }, write: false })
 const { apply } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`)
@@ -94,7 +94,7 @@ test('each role sees its own prompt and skills, with child writes and recursive 
     [child('ihome-quotes-expert'), 'ihome-quotes-analyst', ['ihome-quote-analysis', 'ihome-vendor-research']],
     [child('ihome-task-expert'), TASK_ASSISTANT_PRESET_ID, ['ihome-task-planning', 'ihome-task-review']],
     [child('ihome-finance-expert'), 'ihome-finance-specialist', ['ihome-expense-accounting']],
-    [child('ihome-fengshui-expert'), 'ihome-fengshui-master', ['ihome-fengshui-review']],
+    [child('ihome-fengshui-expert'), 'ihome-fengshui-master', FENGSHUI_MASTER_SKILLS.map(skill => skill.id)],
   ]) {
     f.update(id, { instructions: '设置属于' + id })
     assert.ok(f.section.text({ agent }).includes('设置属于' + id))
@@ -110,4 +110,34 @@ test('each role sees its own prompt and skills, with child writes and recursive 
   const unknown = child('fork', '任务待办助理')
   assert.deepEqual(await f.provider.list({ cwd: iHomeWorkspacePath(), scope: unknown }), [])
   assert.ok(f.guard({ agent: unknown, name: 'ihome_read_archive' }))
+})
+
+
+test('fengshui specialist discovers bundled scenarios and disabling a skill invalidates retained candidates', async () => {
+  const f = fixture(), options = { cwd: iHomeWorkspacePath(), scope: child('ihome-fengshui-expert') }
+  const candidates = await f.provider.list(options)
+  assert.equal(candidates.length, 6)
+  for (const candidate of candidates) {
+    const loaded = await f.provider.get(candidate, options)
+    assert.ok(loaded.content.length > 600)
+    const skill = FENGSHUI_MASTER_SKILLS.find(s => s.id === candidate.name)
+    assert.equal(loaded.content.split('\n')[0], '# ' + skill.title)
+    assert.equal(candidate.description, skill.description)
+    assert.equal(await f.provider.get(candidate, { ...options, scope: child('ihome-needs-expert') }), undefined)
+  }
+  for (const name of ['ihome-fengshui-dates', 'ihome-fengshui-checklist']) {
+    const candidate = candidates.find(skill => skill.name === name)
+    f.update(FENGSHUI_MASTER_PRESET_ID, { enabledSkills: [name] })
+    assert.deepEqual((await f.provider.list(options)).map(skill => skill.name), [name])
+    assert.ok((await f.provider.get(candidate, options)).content.length > 600)
+    f.update(FENGSHUI_MASTER_PRESET_ID, { enabledSkills: [] })
+    assert.equal(await f.provider.get(candidate, options), undefined)
+  }
+  const layout = candidates.find(candidate => candidate.name === 'ihome-fengshui-layout')
+  f.update(FENGSHUI_MASTER_PRESET_ID, { enabledSkills: ['ihome-fengshui-review'] })
+  assert.equal(await f.provider.get(layout, options), undefined)
+  assert.deepEqual((await f.provider.list(options)).map(candidate => candidate.name), ['ihome-fengshui-review'])
+  f.update(FENGSHUI_MASTER_PRESET_ID, { enabledSkills: [] })
+  assert.deepEqual(await f.provider.list(options), [])
+  for (const dispose of f.cleanup) dispose()
 })

@@ -19,5 +19,14 @@ export async function requestIHome(path: string, init: RequestInit = {}): Promis
   if (response.status === 404 && path === 'agent-settings') {
     message = 'DSH 尚未加载 iHome 专家设置接口（404）。请完整退出并重新打开 DeepSeek Harness，再进入「设置 → iHome」。'
   }
+  if (response.status === 404) {
+    const route = path.split('?')[0]
+    // Missing attachments and old job previews also return 404 on a healthy host.
+    const feature = route === 'fengshui-reports' ? '评审档案'
+      : route === 'fengshui-check' && !path.includes('&preview=') ? '对话检测'
+      : route === 'fengshui-scan' ? '全屋识图'
+      : route === 'fengshui-image' && init.method === 'POST' ? '图纸上传' : undefined
+    if (feature) message = `当前宿主未提供「${feature}」接口（404）。请先保留未保存的内容，完整退出并重新打开 DeepSeek Harness，再进入 iHome → 风水大师。`
+  }
   throw Object.assign(new Error(message), { status: response.status })
 }

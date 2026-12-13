@@ -69,6 +69,8 @@ export function apply(ctx: ClientContext): void {
       <ModuleWorkbench key={workbenchKey} id={id} sessionId={sessionId}
         openDocument={address => ctx.sidebarRight.openResourceIn(sessionId, address, { destination: 'sidebar' })}
         archiveService={archiveService} taskService={taskService}
+        onDraft={prompt => navigation.prepareDraft(sessionId, prompt, 'keep')}
+        onSendCheck={(text, image) => navigation.sendCheck(sessionId, text, image)}
         onOpenModule={next => navigation.openModule(next, sessionId)} onAsk={prompt => {
           setError('')
           void navigation.prepareDraft(sessionId, prompt).catch(error => setError(String(error.message ?? error)))

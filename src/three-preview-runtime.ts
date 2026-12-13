@@ -24,6 +24,7 @@ const createURL = objectURLs.createObjectURL.bind(objectURLs)
 const revokeURL = objectURLs.revokeObjectURL.bind(objectURLs)
 
 function error(cause: unknown) {
+  if (payload.capturePlan) parent.postMessage({ type: 'ihome-plan-failed' }, '*')
   failed = true
   cancelAnimationFrame(frame)
   status.hidden = false
@@ -114,6 +115,7 @@ async function start() {
   const entry = await import(/* @vite-ignore */ '@ihome/project/' + payload.project.entry)
   if (disposed) return
   if (typeof entry.createScene !== 'function') {
+    if (payload.capturePlan) throw new Error('自启动工程不提供标准俯视图。')
     const mounted = () => document.querySelector('canvas') !== null
     if (!mounted()) await new Promise<void>(resolve => {
       const timer = setTimeout(() => { watching.disconnect(); resolve() }, 3000)
@@ -227,6 +229,14 @@ async function start() {
   }
   filterFloors(); fit()
   if (failed) return
+  if (payload.capturePlan && payload.mode === 'plan') {
+    lifecycle?.update?.(0, 0)
+    filterFloors()
+    fit()
+    activeRenderer.render(activeScene, camera)
+    canvas.toBlob(blob => parent.postMessage({ type: 'ihome-plan-image', blob }, '*'), 'image/png')
+    return
+  }
   status.hidden = true
   exportButton.disabled = false
   parent.postMessage({ type: 'ihome-preview-mode', mode: 'managed' }, '*')

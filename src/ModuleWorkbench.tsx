@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FengModule } from './FengModule'
 import { FamilyArchive } from './FamilyArchive'
 import { DocumentLibrary } from './DocumentLibrary'
 import { CompanyComparison } from './CompanyComparison'
@@ -22,15 +23,21 @@ interface WorkbenchProps {
   archiveService: ArchiveService
   taskService: TaskService
   onAsk: (prompt: string) => void
+  onDraft: (prompt: string) => Promise<void>
+  onSendCheck: (text: string, image: Blob | Blob[]) => Promise<void>
   onOpenModule: OpenModule
 }
 
 /** The DSH detail pane provides its own tab header and resizing controls. */
-export function ModuleWorkbench({ id, archiveService, taskService, onAsk, onOpenModule, sessionId, openDocument }: WorkbenchProps) {
+export function ModuleWorkbench({ id, archiveService, taskService, onAsk, onDraft, onSendCheck, onOpenModule, sessionId, openDocument }: WorkbenchProps) {
   const [choosing, setChoosing] = useState(false)
   const module = modules.find(item => item.id === id)
   const showDirectory = !module || choosing
-  return <section className="ih-home ih-workbench" aria-label="iHome 工作台" lang="zh-CN">
+  return <>
+    {id === 'fengshui' && <section hidden={choosing} aria-label="iHome 工作台" style={{ height: '100%', minHeight: 0 }}>
+      <FengModule key={sessionId} sessionId={sessionId} onDraft={onDraft} onSendCheck={onSendCheck} onSwitch={() => setChoosing(true)} />
+    </section>}
+    {(showDirectory || id !== 'fengshui') && <section className="ih-home ih-workbench" aria-label="iHome 工作台" lang="zh-CN">
     <style>{homeCss}</style>
     <div className="ih-workbench-page">
       <header className="ih-workbench-header">
@@ -53,7 +60,8 @@ export function ModuleWorkbench({ id, archiveService, taskService, onAsk, onOpen
           renderCompanyReputation={ctx => <VendorResearch {...ctx}/>} />
         : id === 'tasks' ? <TaskWorkbench service={taskService} onAsk={onAsk} />
         : id === 'budget' ? <ExpenseWorkbench onAsk={onAsk} />
-        : <ModuleDetail key={id} id={id} onAsk={onAsk} />}
+        : id === 'fengshui' ? null : <ModuleDetail key={id} id={id} onAsk={onAsk} />}
     </div>
-  </section>
+  </section>}
+  </>
 }

@@ -1,0 +1,54 @@
+.fs-root .fs-launch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:16px 0; border-block:1px solid var(--rule) }
+.fs-root .fs-launch button { justify-content:flex-start; text-align:left; padding:17px 4px; gap:10px }
+.fs-launch button:nth-child(even) { padding-left:12px; border-left:1px solid var(--rule) }
+.fs-launch button:nth-child(n+3) { border-top:1px solid var(--rule) }
+.fs-launch svg { color:var(--jade) }
+.fs-launch button:nth-child(3n+2) svg { color:var(--stamp) }
+.fs-launch b { display:block; font:700 clamp(16px,4cqi,19px)/1.6 var(--display); letter-spacing:.035em }
+.fs-launch button:hover { background:var(--wash) }
+.fs-launch button small { display:block; font-size:clamp(11px,2.8cqi,13px) }
+.fs-root .fs-shortcuts { display:flex; gap:5px 12px; flex-wrap:wrap; justify-content:space-between; padding-bottom:12px }
+.fs-root .fs-shortcuts button { min-height:32px; color:var(--jade); font-size:13px }
+.fs-root .fs-shortcuts button:hover { color:var(--stamp) }
+.fs-root .fs-current { display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; gap:12px; margin-top:15px; padding:10px 14px; border-radius:10px; background:var(--wash); color:var(--jade) }
+.fs-current b { font-weight:600 }
+.fs-root .fs-current small { display:block }
+.fs-root fieldset.fs-materials { gap:10px }
+.fs-root .fs-materials .fs-row select { width:min(62%,245px); padding:7px 10px; font-size:13px }
+.fs-materials .fs-row img { width:48px; height:42px; object-fit:contain; border:1px solid var(--rule); border-radius:5px }
+.fs-materials .fs-row span { flex:none; font-size:12px }
+.fs-root .fs-add-material { border:1px dashed var(--rule); min-height:42px; color:var(--jade); font-size:13px; border-radius:9px; background:var(--sheet); margin-bottom:6px }
+.fs-root .fs-add-material:hover { border-color:var(--jade) }
+.fs-root :is(.fs-materials,.fs-diff) summary { font-size:13px; color:var(--jade); font-weight:600; cursor:pointer; padding:6px 0 }
+.fs-root .fs-diff { background:var(--wash); padding:10px 14px; border-radius:12px; font-size:13px }
+.fs-diff p { margin:6px 0; display:flex; gap:12px }
+.fs-diff b { flex:none; color:var(--jade) }
+.fs-diff img { margin:6px 0 12px }
+.fs-root .fs-recover { display:grid; gap:10px; margin:12px 0; padding:12px 14px; border-radius:12px; background:var(--wash) }
+.fs-root .fs-recover button { justify-content:flex-start; text-align:left }
+.fs-check-preview ol { max-height:40vh; overflow:auto }
+.fs-check-intro { display:grid; gap:8px }
+.fs-check-start { margin-top:6px }
+@container (max-width:385px) {
+ .fs-root .fs-launch button { gap:6px }
+ .fs-launch svg { width:19px }
+ .fs-launch button:nth-child(even) { padding-left:7px }
+ .fs-root .fs-launch b { font-size:15px }
+ .fs-root .fs-materials .fs-row { gap:6px }
+ .fs-root .fs-nav b { font-size:14px }
+ .fs-root .fs-main small { max-width:15em }
+ .fs-root .fs-audit .fs-actions button { font-size:13px }
+}
+@container (min-width:680px) {
+ .fs-root .fs-launch { grid-template-columns:repeat(3,minmax(0,1fr)) }
+ .fs-root .fs-launch button { padding:19px 15px; border:0 }
+ .fs-root .fs-launch button:nth-child(n+4) { border-top:1px solid var(--rule) }
+ .fs-root .fs-launch button:not(:nth-child(3n+1)) { border-left:1px solid var(--rule) }
+}
+.fs-diff details { padding:1px 0; border-top:1px solid var(--rule); max-height:200px; overflow:auto }
+.fs-root .fs-diff details:first-of-type { margin-top:10px }
+.fs-root .fs-diff details summary { position:sticky; top:0; background:var(--wash) }
+.fs-root .fs-diff details p { padding-left:14px }
+.fs-root .fr-change-list { max-height:200px; overflow:auto }
+.fs-root .fs-landing .fs-calendar-link { margin:4px 0 21px }
+.fs-root .fs-check-start .fs-materials[disabled] { opacity:.7 }

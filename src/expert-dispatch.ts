@@ -39,14 +39,14 @@ export function expertRole(context: IHomeToolContext): IHomeAgentRole {
   return (Object.keys(expertProviders) as ExpertRole[]).find(role => expertProviders[role] === descriptor.provider) ?? 'unsupported'
 }
 
-export const coordinatorTools: ReadonlySet<string> = new Set(['skill', 'ihome_read_archive', 'ihome_propose_need', 'ihome_propose_record', 'ihome_read_tasks', 'ihome_propose_task', 'ihome_read_design', 'ihome_read_design_reference', 'ihome_propose_design', 'ihome_review_design', 'ihome_propose_design_decision', 'ihome_read_quotes', 'ihome_read_quote_source', 'ihome_propose_quote', 'ihome_read_expenses', 'ihome_propose_expense', CONSULT_EXPERT_TOOL])
+export const coordinatorTools: ReadonlySet<string> = new Set(['ihome_read_renovation_calendar', 'ihome_read_fengshui_reports', 'ihome_read_fengshui_image', 'ihome_propose_fengshui_report', 'ihome_analyze_fengshui', 'skill', 'ihome_read_archive', 'ihome_propose_need', 'ihome_propose_record', 'ihome_read_tasks', 'ihome_propose_task', 'ihome_read_design', 'ihome_read_design_reference', 'ihome_propose_design', 'ihome_review_design', 'ihome_propose_design_decision', 'ihome_read_quotes', 'ihome_read_quote_source', 'ihome_propose_quote', 'ihome_read_expenses', 'ihome_propose_expense', CONSULT_EXPERT_TOOL])
 const needsTools = new Set(['skill', 'ihome_read_archive'])
 const taskTools = new Set(['skill', 'ihome_read_archive', 'ihome_read_tasks'])
 const designerTools = new Set(['skill', 'ihome_read_archive', 'ihome_read_design', 'ihome_read_design_reference', 'ihome_review_design'])
 export const researchWebTools = ['web_search', 'web_fetch'] as const
 const quotesTools = new Set([...researchWebTools, 'skill', 'ihome_read_archive', 'ihome_read_quotes', 'ihome_read_quote_source'])
 const financeTools = new Set(['skill', 'ihome_read_archive', 'ihome_read_quotes', 'ihome_read_quote_source', 'ihome_read_expenses'])
-const fengshuiTools = new Set(['skill', 'ihome_read_archive', 'ihome_read_design', 'ihome_read_design_reference'])
+const fengshuiTools = new Set(['ihome_read_renovation_calendar', 'ihome_read_fengshui_reports', 'ihome_read_fengshui_image', 'ihome_analyze_fengshui', 'skill', 'ihome_read_archive', 'ihome_read_design', 'ihome_read_design_reference'])
 const noTools = new Set<string>()
 export function allowedExpertTools(context: IHomeToolContext): ReadonlySet<string> {
   if (!isIHomeToolContext(context)) return noTools
@@ -164,7 +164,7 @@ export async function consultExpert(
   ctx: Pick<ExpertDispatchContext, 'subagents'>,
   raw: unknown,
   execution: IHomeToolContext & { signal: AbortSignal },
-  options: { explicit?: true, attachments?: readonly ExpertContentBlock[] } = {},
+  options: { explicit?: true, checklist?: true, attachments?: readonly ExpertContentBlock[] } = {},
 ) {
   execution.signal.throwIfAborted()
   if (!(options.explicit ? isIHomeRoot(execution) : isIHomeCoordinator(execution)) || !execution.agent) throw new Error('请在 iHome 主会话中调度专家。')
@@ -176,8 +176,10 @@ export async function consultExpert(
   const expert = args.expert as ExpertRole
   const deliverable = expert === 'ihome-floorplan-designer'
     ? '建模请求请返回当前可以绘制的几何变更。房名和用途可以留空，局部疑点随提案说明。仅在请求评审时分析居住需求。'
-    : '请返回分析、待澄清问题及建议修改。'
-  const text = [`本次委派任务\n${args.task.trim()}`, args.context && `主会话提供的相关上下文\n${args.context}`,
+    : expert === 'ihome-fengshui-master'
+      ? '请返回可定位到方案、楼层和空间的分析，分别说明图上事实、传统解释、生活影响、可保留条件、调整代价和待确认项。二选一沿用同一比较标准；复核建议保留原话并给家人沟通稿。可归档报告附标题、正文、实际读取的 imageIds 与方案版本；只作草稿，主会话确认后保存。'
+      : '请返回分析、待澄清问题及建议修改。'
+  const text = options.checklist && expert === 'ihome-fengshui-master' ? args.task : [`本次委派任务\n${args.task.trim()}`, args.context && `主会话提供的相关上下文\n${args.context}`,
     deliverable, '任何数据写入和用户确认都交给主 Agent 处理。'].filter(Boolean).join('\n\n')
   const childId = crypto.randomUUID()
   const provider = expertProviders[expert]

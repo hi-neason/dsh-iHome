@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { build } from 'esbuild'
-import { NEEDS_ANALYST_PRESET_ID as id, EXPERT_TEAM_SETTINGS_ID, TASK_ASSISTANT_PRESET_ID, publicAgentPresets, presetDefinition } from '../src/agent-presets.ts'
+import { NEEDS_ANALYST_PRESET_ID as id, EXPERT_TEAM_SETTINGS_ID, TASK_ASSISTANT_PRESET_ID, publicAgentPresets, presetDefinition, FENGSHUI_MASTER_PRESET_ID, FENGSHUI_MASTER_SKILLS } from '../src/agent-presets.ts'
 import { requestIHome } from '../src/ihome-http.ts'
 
 const bundle = await build({ entryPoints: ['src/agent-settings-host.ts'], bundle: true, platform: 'node', format: 'esm', write: false })
@@ -107,4 +107,43 @@ test('team and expert settings are independent and preserve existing analyst pre
   assert.equal(publicAgentPresets[0].id, id)
   assert.deepEqual(publicAgentPresets[0].moduleIds, ['archive', 'tasks', 'design', 'quotes', 'budget', 'fengshui'])
   await f.cleanup()
+})
+
+
+test('fengshui settings upgrade only untouched legacy defaults and preserve explicit skill choices', async () => {
+  const id = FENGSHUI_MASTER_PRESET_ID
+  const all = FENGSHUI_MASTER_SKILLS.map(skill => skill.id)
+  const previous = ['ihome-fengshui-review', 'ihome-fengshui-layout', 'ihome-fengshui-decisions', 'ihome-fengshui-traditions']
+  for (const enabledSkills of [previous, [...previous].reverse()]) {
+    const untouched = { revision: 0, instructions: '', enabledSkills }
+    const upgraded = await fixture(new Map([[id, untouched]]))
+    assert.deepEqual(upgraded.service().get(id).enabledSkills, all)
+    assert.deepEqual(upgraded.rows.get(id), untouched)
+    await upgraded.cleanup()
+  }
+  const legacy = { revision: 0, instructions: '', enabledSkills: ['ihome-fengshui-review'] }
+  const f = await fixture(new Map([[id, legacy]]))
+  assert.deepEqual(f.service().get(id).enabledSkills, all)
+  assert.deepEqual(f.rows.get(id), legacy)
+  const saved = await (await f.http({ id, revision: 0, instructions: '只关注卧室', enabledSkills: ['ihome-fengshui-layout'] })).json()
+  assert.equal(saved.revision, 1)
+  assert.deepEqual(saved.enabledSkills, ['ihome-fengshui-layout'])
+  assert.equal((await f.http({ id, revision: 1, instructions: '', enabledSkills: ['ihome-quote-analysis'] })).status, 400)
+  const reset = await (await f.http({ id, revision: 1, reset: true })).json()
+  assert.deepEqual(reset.enabledSkills, all)
+  await f.cleanup()
+  for (const preferences of [
+    { revision: 0, instructions: '', enabledSkills: [] },
+    { revision: 0, instructions: '先关注采光', enabledSkills: ['ihome-fengshui-review'] },
+    { revision: 3, instructions: '', enabledSkills: ['ihome-fengshui-review'] },
+    { revision: 1, instructions: '', enabledSkills: previous },
+    { revision: 0, instructions: '保留我的规则', enabledSkills: previous },
+    { revision: 0, instructions: '', enabledSkills: previous.slice(0, 3) },
+    { revision: 0, instructions: '', enabledSkills: ['ihome-fengshui-checklist'] },
+  ]) {
+    const customized = await fixture(new Map([[id, preferences]]))
+    assert.deepEqual(customized.service().get(id).enabledSkills, preferences.enabledSkills)
+    assert.equal(customized.service().get(id).instructions, preferences.instructions)
+    await customized.cleanup()
+  }
 })

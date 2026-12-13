@@ -113,7 +113,7 @@ export function moduleSessionPrompt(state: WorkspaceState, sessionId: string | u
   if (module.id === 'design') return intro + '用 ihome_read_design 读取当前方案和 revision，通过 ihome_propose_design 在本对话确认并保存模型修改。源码较长时拆成工程模块，已有工程只提交改动的文件。保存失败时向业主说明工具报错；不要通过终端或脚本直接改写 DSH 的方案存档。'
   if (module.id === 'quotes') return intro + '用 ihome_read_quotes 读取当前选商记录、版本和 revision。根据业主原件或原话整理建议，使用 ihome_propose_quote 在本对话确认后保存。'
   if (module.id === 'budget') return intro + '先用 ihome_read_expenses 读取账本和 revision，以业主确认的实际交易记账。用 ihome_propose_expense 在主对话确认后保存，右侧工作台展示已入账流水和汇总。'
-  if (module.id === 'fengshui') return intro + '需要参考已保存的方案时用 ihome_read_design。图中没有标明的朝向须向业主核实，评议结束后由业主决定是否请户型设计师改图。'
+  if (module.id === 'fengshui') return intro + '工作台支持看自家图、比较摆法和复核师傅建议。用 ihome_read_design 读取指定方案，上传图片以 imageId 交给 ihome_read_fengshui_image，结构化布局可用 ihome_analyze_fengshui 核对观察。新源码工程的几何缺口须说明，图中没有标明的朝向保持未知。用 ihome_read_fengshui_reports 回看报告，主会话通过 ihome_propose_fengshui_report 确认归档。业主选定调整后请户型设计师修改并确认保存，再复核新方案。'
   const common = intro + '右侧 iHome 工作台与当前原生对话并排显示，用户可以直接编辑资料。只使用当前问题需要的档案，通过 ihome_read_archive 按所选房间或区域、生活话题读取；MVP 只有当前这一套房，工具的 houseId 可省略。'
   const write = '新增或修改居住需求用 ihome_propose_need，记录或修正生活事实、量房尺寸用 ihome_propose_record。修改已有记录前先读取最新内容。信息齐全就调用工具，由工具在当前对话展示具体改动、询问是否接受并完成写入。根据返回结果告诉用户是否已保存，尊重拒绝，如用户给出不同意见则继续讨论。'
   return common + write

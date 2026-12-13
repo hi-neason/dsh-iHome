@@ -6,7 +6,7 @@ import detailCss from './module-detail.css'
 import knowledgeCss from './knowledge.css'
 
 interface ModuleDetailProps {
-  id: Exclude<ModuleId, 'archive' | 'documents' | 'tasks' | 'quotes' | 'budget'> | null
+  id: Exclude<ModuleId, 'archive' | 'documents' | 'tasks' | 'quotes' | 'budget' | 'fengshui'> | null
   onAsk: (prompt: string) => void
 }
 
@@ -23,14 +23,6 @@ const content: Record<Exclude<ModuleDetailProps['id'], 'knowledge' | 'design' | 
     tasks: [
       { title: '比较候选产品', description: '按规格、价格和安装条件逐项对比。', prompt: '请帮我比较装修采购的候选产品。先询问品类、需求、预算、现场安装条件及候选型号。根据我提供的资料整理规格、价格与日期、配件、安装条件和售后对照表，缺少的参数标为待核实。' },
       { title: '安排采购清单', description: '把待购物品接到施工计划上。', prompt: '请先了解我的装修进度、设计方案和已购物品，再按房间整理待采购清单，标记需要提前确认的设备尺寸、水电预留、交付周期和安装前置条件。' },
-    ],
-  },
-  fengshui: {
-    intro: '从传统住宅风水的角度读户型，聊聊家人在意的讲究，再一起看哪些摆法住起来也舒服。',
-    checklist: ['准备户型图，或描述门窗和家具的位置。', '若想讨论方位，标出指北方向和入户门。', '列出家人在意的习俗，以及想保留的布局。'],
-    tasks: [
-      { title: '看户型风水', description: '结合入户、客厅与卧室，逐处聊传统讲究和使用感受。', prompt: '/风水大师 请结合当前户型或我附的图，从传统住宅风水角度看看入户、客厅和卧室。请标出对应位置，说明传统说法、对实际居住的影响和可选的调整。' },
-      { title: '比较两种摆法', description: '比较床、沙发或屏风的位置，兼顾家人习俗与日常动线。', prompt: '/风水大师 我想比较两种家具摆法。请先问我是哪件家具、两个位置和家人在意的讲究，再帮我比较隐私、采光、通行和调整成本。' },
     ],
   },
   site: {

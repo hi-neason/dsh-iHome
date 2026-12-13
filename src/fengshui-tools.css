@@ -1,0 +1,138 @@
+.fs-root .fs-pair { gap:12px }
+.fs-root .fs-pair button { padding-block:13px }
+.fs-root .fs-pair button svg:last-child { top:15px }
+.fs-root .fs-pair button svg:first-child { margin-bottom:6px }
+@container (min-width:640px) {
+  .fs-root .fs-pair button svg:first-child { top:24px }
+  .fs-root .fs-pair button svg:last-child { top:32px }
+}
+.fs-date-banner,.fs-audit header { position:relative; overflow:hidden; isolation:isolate; background:linear-gradient(115deg,#103b31,#286152); color:#fffaf0; border-radius:15px; padding:clamp(17px,4cqi,26px) }
+.fs-date-banner:before,.fs-audit header:before { content:""; position:absolute; inset:0; z-index:-1; opacity:.22; background:repeating-radial-gradient(ellipse at 93% 145%,transparent 0 8px,#dfc583 8.5px 9px,transparent 9.5px 16px); mask-image:linear-gradient(105deg,transparent 28%,black 105%) }
+.fs-date-banner { display:flex; align-items:center; gap:18px }
+.fs-date-banner svg,.fs-audit header svg { flex:none; color:#e8cd8a }
+.fs-date-banner p,.fs-check-intro p { margin-top:5px; font-size:13px }
+.fs-date-banner p { color:#e0ece3 }
+.fs-dates form { display:grid; gap:20px; grid-template-columns:minmax(0,1fr) }
+.fs-date-fields,.fs-week,.fs-pillars,.fs-counts { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.fs-root .fs-date-fields input { font:400 14px/1.55 system-ui; padding:9px 7px }
+.fs-week { grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:6px 0 8px }
+.fs-root .fs-week button { font-size:13px; padding:9px 0; border:1px solid var(--rule); background:var(--sheet); border-radius:9px }
+.fs-root .fs-week button[aria-pressed=true] { color:var(--paper); background:var(--jade); border-color:var(--jade) }
+.fs-birth { background:var(--wash); padding:0 14px; border-radius:12px }
+.fs-birth .fs-auto { padding-inline:0 }
+.fs-birth .fs-date-fields { margin:3px 0 6px }
+.fs-avoid { display:flex; flex-wrap:wrap; gap:6px 18px; padding:10px 0 17px }
+.fs-birth .fs-avoid label { display:flex; align-items:center; font-weight:400; gap:7px; font-size:13px }
+.fs-birth .fs-avoid label input[type=checkbox] { margin:0; padding:0; flex:none; width:16px; height:16px; accent-color:var(--jade) }
+.fs-pillars { grid-template-columns:repeat(4,minmax(0,1fr)); background:var(--wash); padding:12px 0; gap:0; border-radius:12px }
+.fs-pillars div { display:grid; text-align:center; gap:3px }
+.fs-pillars div+div { border-left:1px solid var(--rule) }
+.fs-pillars b { font:600 20px/1.4 var(--display); color:var(--jade) }
+.fs-date-detail { border:1px solid var(--rule); border-radius:14px; box-shadow:var(--shadow); background:var(--sheet); padding:17px; display:grid; gap:8px }
+.fs-date-detail .fs-row b { color:var(--stamp); flex:none; font-size:13px }
+.fs-date-detail p { border-bottom:1px solid var(--rule); padding-bottom:12px; margin-bottom:4px; color:var(--quiet); font-size:13px }
+.fs-day-list,.fs-check-rows { border:1px solid var(--rule); border-radius:12px; background:var(--sheet); overflow:hidden }
+.fs-root .fs-day-list button { display:flex; width:100%; padding:12px 14px; justify-content:space-between; font-size:13px }
+.fs-day-list b { color:var(--jade); font-size:12px }
+.fs-root .fs-day-list button+button,.fs-item+.fs-item { border-top:1px solid var(--rule) }
+.fs-root .fs-day-list button[aria-pressed=true],.fs-day-list button:hover { background:var(--wash); box-shadow:inset 3px 0 var(--jade) }
+.fs-dates details,.fs-check-preview { font-size:13px; color:var(--quiet) }
+.fs-dates summary,.fs-check-preview summary { cursor:pointer; color:var(--jade); font-weight:600; padding:8px 0 }
+.fs-dates details p { margin-top:7px }
+.fs-check-intro p { color:var(--quiet) }
+.fs-check-preview ol { margin:4px 0; padding-left:24px; line-height:2 }
+.fs-check-start,.fs-audit { display:grid; grid-template-columns:minmax(0,1fr); gap:13px }
+.fs-check-start .fs-row h2 { font-size:17px; overflow-wrap:anywhere }
+.fs-check-image { background:var(--sheet); border:1px solid var(--rule); border-radius:14px; overflow:hidden }
+.fs-check-image img { max-height:clamp(180px,40vh,440px); object-fit:contain; border-radius:0 }
+.fs-check-start p { font-size:14px; line-height:1.75 }
+.fs-check-start .fs-action { height:48px; gap:9px; font-size:15px }
+.fs-check-start .fs-progress { padding:10px 15px }
+.fs-check-start .fs-check-preview { border-top:1px solid var(--rule); padding-top:4px }
+@media (prefers-reduced-motion:reduce) { .fs-check-start .fs-progress:after { animation:none; width:100% } }
+.fs-audit header .fs-row:nth-child(2) { font-size:13px; color:#d1e5da; margin:7px 0 16px }
+.fs-audit header .fs-row:nth-child(2) button { color:#f3d58c; font-weight:500 }
+.fs-counts { border-top:1px solid #ffffff40; padding-top:15px; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
+.fs-root .fs-counts button { display:grid; padding:5px 0; gap:3px; border-radius:7px; font-size:12px; color:#e4f1ea }
+.fs-counts button strong { color:#fcf6e5; font:500 28px/1.1 system-ui }
+.fs-counts button:first-child strong { color:#f5d096 }
+.fs-counts button[aria-pressed=true],.fs-counts button:enabled:hover { background:#ffffff19 }
+.fs-root .fs-item>button { width:100%; text-align:left; padding:15px; gap:10px; display:flex }
+.fs-item>button:hover,.fs-item>button[aria-expanded=true] { background:var(--wash) }
+.fs-item>button[aria-expanded=true] svg { transform:rotate(180deg) }
+.fs-item>button b { flex:1; font-weight:500 }
+.fs-item>button span { font:500 12px/1.5 system-ui; color:var(--quiet) }
+.fs-item>button small { flex:none }
+.fs-item.fs-check>button small { color:var(--stamp) }
+.fs-item.fs-keep>button small { color:var(--jade) }
+.fs-item>div { padding:12px 18px 16px; font-size:13px; line-height:1.8; white-space:pre-line }
+.fs-item>div p+p { margin-top:6px; color:var(--quiet) }
+.fs-item>div button { margin:5px 15px 0 0 }
+@container (max-width:400px) {
+  .fs-root .fs-date-fields input { font-size:12px; padding:9px 4px }
+  .fs-root .fs-week button { font-size:12px }
+  .fs-root .fs-item>button { font-size:13px; padding:13px 9px; gap:6px }
+  .fs-dates .fs-row { flex-wrap:wrap }
+  .fs-dates .fs-row h2 { font-size:16px }
+  .fs-root .fs-day-list button { padding:11px 8px }
+  .fs-pillars b { font-size:17px }
+}
+@container (max-width:315px) { .fs-date-fields { grid-template-columns:minmax(0,1fr) } }
+
+.fs-root .fs-calendar-link { display:flex; width:100%; margin-top:14px; padding:14px 5%; gap:10px; color:var(--jade); background:var(--wash); border:1px solid var(--rule); border-radius:12px }
+.fs-calendar-link b { font:700 17px/1.5 var(--display); letter-spacing:.04em }
+.fs-calendar-link span { margin-left:auto; font-size:13px }
+.fs-calendar-link em { font-style:normal; color:var(--quiet); margin-left:6px }
+.fs-root .fs-calendar-link:hover { border-color:var(--jade) }
+.fs-month { border-radius:16px; border:1px solid var(--rule); background:var(--sheet); box-shadow:var(--shadow); overflow:hidden }
+.fs-month-head { display:flex; gap:6px; padding:10px; color:#fff5d9; background:linear-gradient(115deg,#103b31,#286152); align-items:center }
+.fs-root .fs-month-head select { width:auto; font:600 20px/1.4 var(--display); color:inherit; padding:5px; border:none; background:transparent; cursor:pointer }
+.fs-month-head option { color:var(--ink); background:var(--sheet) }
+.fs-month-head button { width:36px; height:36px; border-radius:50% }
+.fs-month-head button:hover { background:#ffffff20 }
+.fs-month-head button:first-child { margin-right:auto }
+.fs-month-head button:last-child { margin-left:auto }
+.fs-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; gap:3px; padding:8px clamp(6px,2.5cqi,18px) }
+.fs-grid>span { padding:3px 0 6px; color:var(--quiet); font-size:13px }
+.fs-grid>span:nth-child(n+6) { color:var(--stamp) }
+.fs-root .fs-grid button { position:relative; display:grid; align-content:center; justify-items:center; gap:0; min-height:clamp(48px,9cqi,62px); border-radius:10px }
+.fs-grid button b { font:500 clamp(16px,3cqi,19px)/1.3 system-ui; font-variant-numeric:tabular-nums }
+.fs-grid button small { font-size:clamp(11px,2.6cqi,12px); line-height:1.5 }
+.fs-grid button .fs-term,.fs-key span:last-child { color:var(--stamp) }
+.fs-grid .fs-favored { background:var(--wash); color:var(--jade) }
+.fs-grid .fs-planned:after,.fs-key span:nth-child(2):before { content:""; width:6px; height:6px; border-radius:50%; background:var(--stamp) }
+.fs-grid .fs-planned:after { position:absolute; right:9%; top:10% }
+.fs-grid button[aria-current=date] { box-shadow:inset 0 0 0 1px var(--jade) }
+.fs-grid button:hover { box-shadow:inset 0 0 0 1px var(--stamp) }
+.fs-grid button[aria-pressed=true] { background:var(--jade); color:var(--paper) }
+.fs-grid button[aria-pressed=true] small { color:inherit }
+.fs-grid button[aria-pressed=true]:after { background:var(--paper) }
+.fs-key { border-top:1px solid var(--rule); padding:10px 0; display:flex; justify-content:center; gap:5%; font-size:12px; color:var(--quiet) }
+.fs-key span { display:flex; align-items:center; gap:6px }
+.fs-key span:first-child:before { content:""; width:13px; height:13px; border-radius:4px; background:var(--wash); border:1px solid var(--rule) }
+.fs-day-info { padding:0 2px 13px; border-bottom:1px solid var(--rule) }
+.fs-day-info .fs-row { flex-wrap:wrap; gap:5px }
+.fs-day-info b { color:var(--stamp); font:600 15px/1.4 var(--display) }
+.fs-day-info p,.fs-agenda details p { margin:5px 0; font-size:13px; line-height:1.75 }
+.fs-day-info p:first-of-type,.fs-agenda details p { color:var(--quiet) }
+.fs-agenda,.fs-agenda form { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.fs-agenda details { background:var(--wash); padding:10px 14px; border-radius:10px }
+.fs-agenda details p { white-space:pre-wrap }
+.fs-agenda summary { cursor:pointer }
+.fs-agenda summary small { float:right }
+.fs-agenda form>div:first-child { display:flex; gap:6px; flex-wrap:wrap }
+.fs-agenda form>div:first-child button { border:1px solid var(--rule); font-size:13px; padding:5px 10px; border-radius:8px; background:var(--sheet) }
+.fs-agenda form>div:first-child button:is(:hover,[aria-pressed=true]) { background:var(--wash); border-color:var(--jade) }
+@container (max-width:430px) {
+  .fs-root .fs-calendar-link { gap:6px; padding:12px 4% }
+  .fs-calendar-link b { font-size:16px }
+  .fs-calendar-link span { font-size:12px }
+  .fs-root .fs-month-head select { font-size:17px }
+  .fs-grid { gap:2px; padding:7px 5px }
+}
+@container (max-width:350px) {
+  .fs-calendar-link em { display:none }
+  .fs-grid button small { font-size:10px }
+  .fs-grid button .fs-term { letter-spacing:-.5px }
+  .fs-key { font-size:11px }
+}

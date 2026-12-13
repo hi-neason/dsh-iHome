@@ -7,6 +7,7 @@ export interface ThreePreviewPayload {
   mode: 'plan' | 'space'
   floorId: string
   allFloors: boolean
+  capturePlan?: boolean
 }
 
 /** No user code runs in the parent document. All source is inert JSON until the iframe imports it. */

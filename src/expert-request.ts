@@ -1,3 +1,5 @@
+import { checkTaskId } from './fengshui-job.ts'
+import type { RunFengJob } from './fengshui-job-host'
 import { consultExpert, isIHomeRoot, type ExpertDispatchContext, type ExpertRole } from './expert-dispatch.ts'
 import type { IHomeToolContext } from './ihome-workspace-path.ts'
 
@@ -56,7 +58,7 @@ function conversationContext(agent: Agent, incoming: Message[], current: Message
 }
 
 /** Deterministic user routing before the coordinator's next model request. */
-export function mountExpertRequests(ctx: ExpertRequestContext): void {
+export function mountExpertRequests(ctx: ExpertRequestContext, runCheck?: RunFengJob): void {
   const reports = new WeakMap<Agent, string>()
   const completed = new WeakMap<Agent, Map<string, string>>()
   ctx.systemPrompt.context({
@@ -83,7 +85,9 @@ export function mountExpertRequests(ctx: ExpertRequestContext): void {
         } else {
           try {
             const attachments = message.content.filter(block => block.type !== 'text')
-            const result = await consultExpert(ctx, { ...request, context: conversationContext(agent, decision.messages, message) }, { agent, signal }, { explicit: true, attachments })
+            const checkId = request.expert === 'ihome-fengshui-master' && checkTaskId(request.task)
+            const result = checkId && runCheck ? await runCheck(agent, checkId, attachments, signal)
+              : await consultExpert(ctx, { ...request, context: conversationContext(agent, decision.messages, message) }, { agent, signal }, { explicit: true, attachments })
             signal.throwIfAborted()
             report = JSON.stringify(result)
           } catch (error) {
@@ -99,7 +103,7 @@ export function mountExpertRequests(ctx: ExpertRequestContext): void {
     }
     signal.throwIfAborted()
     if (results.length) reports.set(agent, [
-      '以下是业主显式选择专家后，由宿主实际执行得到的结果。请综合回复，标明专家身份，避免对相同任务重复委派。专家建议不表示数据已保存，修改仍须通过主会话的 propose 工具确认。',
+      '以下是业主显式选择专家后，由宿主实际执行得到的结果。请综合回复，标明专家身份，避免对相同任务重复委派。仅在检测结果明确写回时说明工作台已更新。正式归档和其他修改仍须通过主会话的 propose 工具确认。',
       ...results,
     ].join('\n\n'))
     return decision

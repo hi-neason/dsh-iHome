@@ -1,0 +1,48 @@
+.fs-compass {display:grid;gap:18px;min-width:0}
+.fc-title>span {font-size:11px;color:var(--stamp);letter-spacing:.2em}
+.fc-title h2 {margin:4px 0!important;font-size:25px!important}
+.fc-title p,.fc-caption {color:var(--quiet);font-size:12px}
+.fc-layers {display:flex;border-bottom:1px solid var(--rule);gap:24px}
+.fc-layers button {padding:8px 0 10px!important;border-bottom:2px solid transparent!important}
+.fc-layers button[aria-pressed=true] {border-color:var(--jade)!important;font-weight:600}
+.fc-map {position:relative;line-height:0;isolation:isolate;background:var(--sheet);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.fc-map>img {display:block;width:100%;height:auto}
+.fc-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fc-disc {fill:var(--paper);fill-opacity:.78;stroke:var(--jade);stroke-width:2}
+.fc-tick,.fc-spoke,.fc-grid {fill:none;stroke:var(--jade);stroke-opacity:.45;stroke-width:1.2}
+.fc-spoke {stroke-dasharray:4 5}
+.fc-label {fill:var(--ink);font-size:20px;font-family:var(--display);font-weight:600}
+.fc-mountain {fill:var(--quiet);font-size:17px;font-family:var(--display)}
+.fc-selected .fc-label {fill:var(--stamp)}
+.fc-needle,.fc-center {fill:var(--stamp)}
+.fc-wenchang {fill:var(--stamp);fill-opacity:.12;stroke:var(--stamp);stroke-width:1.5}
+.fc-map .fc-pick {position:absolute;inset:0;width:100%;height:100%;z-index:4;cursor:crosshair;background:transparent;border:2px dashed var(--stamp)!important;border-radius:12px}
+.fc-wealth {position:absolute;transform:translate(-50%,-50%);border:1px solid var(--stamp);background:var(--sheet);color:var(--stamp);font:600 12px/1.2 var(--display);padding:6px;border-radius:50%;z-index:3}
+.fc-unset {position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:var(--sheet);border:1px solid var(--rule);border-radius:20px;padding:9px 15px;line-height:1.4;white-space:nowrap;font-size:12px}
+.fc-caption {display:flex;justify-content:space-between;gap:12px;margin-top:-10px}
+.fc-calibrate {display:grid;gap:9px;padding:15px;background:var(--wash);border-radius:12px}
+.fc-angle {display:flex;align-items:center;gap:10px}
+.fc-angle input[type=number] {width:76px!important;padding:5px 8px!important}
+.fc-buttons {display:flex;flex-wrap:wrap;gap:8px}
+.fc-buttons .fs-secondary {height:36px;padding:0 12px;font-size:12px}
+.fc-directions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;border:1px solid var(--rule);background:var(--rule);border-radius:10px;overflow:hidden}
+.fc-directions button {display:flex;flex-direction:column;gap:1px!important;background:var(--paper)!important;padding:10px 4px!important}
+.fc-directions button[aria-pressed=true] {background:var(--wash)!important;color:var(--jade)}
+.fc-directions button>span {font:24px/1.3 serif}
+.fc-reading {display:flex;gap:14px;border-left:2px solid var(--stamp);padding:3px 0 3px 14px}
+.fc-symbol {font:42px/1.3 serif;color:var(--stamp)}
+.fc-reading h3 {font:600 18px/1.5 var(--display);margin:0 0 5px}
+.fc-reading p,.fc-detail p {font-size:13px;line-height:1.8}
+.fc-detail {border-top:1px solid var(--rule);padding-top:12px}
+.fc-detail summary {cursor:pointer;font:600 17px/1.6 var(--display)}
+.fc-detail[open]>*+* {margin-top:12px}
+.fc-detail small {display:block}
+.fc-detail .fc-toggle {display:flex!important;align-items:center;gap:8px}
+.fc-toggle input {width:16px!important;accent-color:var(--jade)}
+.fc-result {padding:12px;background:var(--wash);border-radius:8px}
+@container(max-width:360px) {.fc-title h2 {font-size:21px!important}.fc-layers{gap:18px}.fc-calibrate{padding:12px}.fc-caption{font-size:11px}.fc-reading{gap:9px}.fc-symbol{font-size:32px}}
+.fc-stars circle {fill:var(--sheet);stroke:var(--stamp);stroke-width:1.2}
+.fc-stars text {font:600 19px var(--display);fill:var(--stamp)}
+.fc-star-table {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.fc-star-table span {background:var(--sheet);padding:8px 12px;font-size:12px;display:flex;justify-content:space-between}
+.fc-star-table b {color:var(--stamp)}

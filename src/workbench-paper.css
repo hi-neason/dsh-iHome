@@ -1,0 +1,37 @@
+/* Opt-in surface shared by future iHome modules. All values are local to the surface. */
+.ih-paper {
+  --paper:#faf8f2; --sheet:#fffef9; --ink:#203d34; --quiet:#67736c; --jade:#185643;
+  --wash:#edf1e9; --rule:#deded1; --stamp:#af4028; --shadow:0 5px 14px #294c3810;
+  --display:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif;
+  color-scheme:light;
+  background:var(--paper); color:var(--ink); height:100%; min-height:0; width:100%;
+  overflow:auto; overscroll-behavior:contain; container-type:inline-size;
+  font:14px/1.6 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  text-align:left; -webkit-font-smoothing:antialiased; overflow-wrap:anywhere;
+}
+.ih-paper, .ih-paper * { box-sizing:border-box }
+.ih-paper :is(h1,h2,h3,p,fieldset) { margin:0; padding:0; border:0; min-width:0 }
+.ih-paper button { background:none; color:inherit; border:0; margin:0; padding:0; border-radius:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:color .16s,background-color .16s,box-shadow .16s,transform .16s }
+.ih-paper :is(button,input,select,textarea) { font:inherit; letter-spacing:inherit; min-width:0; text-transform:none }
+.ih-paper :is(button,input,textarea,select):focus-visible { outline:2px solid var(--stamp); outline-offset:2px }
+.ih-paper button:disabled { opacity:.48; cursor:default }
+.ih-paper button svg { flex-shrink:0 }
+.ih-paper button:not(:disabled):active { transform:translateY(1px) }
+.ih-paper :is(input:not([type=range]),select,textarea) { background:var(--sheet); color:var(--ink); border:1px solid var(--rule); border-radius:9px; padding:10px 12px; width:100%; line-height:1.6; display:block }
+.ih-paper input[type=range] { flex:1; accent-color:var(--jade) }
+.ih-paper input[hidden] { display:none }
+.ih-paper :is(input,textarea)::placeholder { color:var(--quiet); opacity:.84 }
+.ih-paper textarea { resize:vertical }
+.ih-paper small { color:var(--quiet); font-size:12px; line-height:1.7; font-weight:400 }
+.ih-paper h2 { font:700 19px/1.5 var(--display); letter-spacing:.04em }
+.ih-paper .fs-action,.ih-paper .fs-secondary { height:44px; padding:0 16px; border-radius:10px; font-weight:600 }
+.ih-paper .fs-action { background:#1c5143; color:#fffdf6 }
+.ih-paper .fs-secondary { border:1px solid var(--rule); background:var(--sheet) }
+.ih-paper .fs-action:enabled:hover { background:#29715b }
+.ih-paper .fs-secondary:enabled:hover { background:var(--wash) }
+@media(prefers-color-scheme:dark) {
+  .ih-paper { --paper:#151e1c; --sheet:#1d2926; --ink:#f1eddf; --quiet:#a9b8ad; --rule:#36443e; --wash:#243933; --stamp:#f29c7a; --jade:#a9d9bb; color-scheme:dark }
+  .ih-paper .fs-action { background:#ace0c3; color:#152c24 }
+  .ih-paper .fs-action:enabled:hover { background:#d8f3e6 }
+}
+@media(prefers-reduced-motion:reduce) { .ih-paper * { animation:none!important; transition:none!important } }
