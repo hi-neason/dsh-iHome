@@ -34,7 +34,7 @@ function Arrow() {
   </svg>
 }
 
-export function ModuleTiles({ onOpenModule }: { onOpenModule: OpenModule }) {
+export function ModuleTiles({ onOpenModule, switching = false, current }: { onOpenModule: OpenModule, switching?: boolean, current?: ModuleId }) {
   const [pending, setPending] = useState<ModuleId | null>(null)
   const opening = useRef(false)
   const [error, setError] = useState('')
@@ -53,31 +53,40 @@ export function ModuleTiles({ onOpenModule }: { onOpenModule: OpenModule }) {
     }
   }
 
-  function card(id: AgentId) {
+  function card(id: AgentId, stage?: typeof stages[number]) {
     const { title, description } = modules.find(item => item.id === id)!
+    const split = description.indexOf('，') + 1
     return <button key={id} type="button" data-module={id} className="ih-expert-card"
+      data-stage={switching ? stage?.id ?? 'general' : undefined} aria-current={id === current ? 'true' : undefined}
       disabled={pending !== null} aria-busy={pending === id} onClick={() => void open(id)}>
       <span className="ih-expert-photo"><AgentPortrait id={id} /></span>
       <span className="ih-expert-copy">
-        <strong>{title}</strong>
-        <span className="ih-expert-description">{pending === id ? '正在打开工作台…' : description}</span>
+        {switching && <span className="ih-expert-label">{stage?.title ?? '通用助手'}</span>}
+        <strong>{title.length > 6 ? <>{title.slice(0, 4)}<span className="ih-expert-phrase">{title.slice(4)}</span></> : title}</strong>
       </span>
-      <span className="ih-expert-arrow"><Arrow /></span>
+      {switching && <span className="ih-expert-arrow" aria-hidden="true">{id === current ? '当前' : <Arrow />}</span>}
+      <span className="ih-expert-description">{pending === id ? '正在打开工作台…' :
+        <><span className="ih-expert-phrase">{description.slice(0, split)}</span><span className="ih-expert-phrase">{description.slice(split)}</span></>}</span>
     </button>
   }
 
   return <div className="ih-expert-directory">
     <style>{directoryCss}</style>
     {error && <p className="ih-expert-error" role="alert">{error}</p>}
-    <div className="ih-expert-stages" aria-label="装修阶段专家">
-      {stages.map(stage => <section key={stage.id} className="ih-expert-stage" data-stage={stage.id} aria-label={stage.title}>
-        <h2>{stage.title}</h2>
-        <div className="ih-expert-stage-list">{stage.agentIds.map(id => card(id))}</div>
-      </section>)}
-    </div>
-    <section className="ih-expert-general" aria-label="通用助手">
-      <h2>通用助手</h2>
-      <div className="ih-expert-general-list">{generalAgents.map(id => card(id))}</div>
-    </section>
+    {switching ? <div className="ih-expert-grid">
+      {stages.flatMap(stage => stage.agentIds.map(id => card(id, stage)))}
+      {generalAgents.map(id => card(id))}
+    </div> : <>
+      <div className="ih-expert-stages" aria-label="装修阶段专家">
+        {stages.map(stage => <section key={stage.id} className="ih-expert-stage" data-stage={stage.id} aria-label={stage.title}>
+          <h2>{stage.title}</h2>
+          <div className="ih-expert-stage-list">{stage.agentIds.map(id => card(id))}</div>
+        </section>)}
+      </div>
+      <section className="ih-expert-general" aria-label="通用助手">
+        <h2>通用助手</h2>
+        <div className="ih-expert-general-list">{generalAgents.map(id => card(id))}</div>
+      </section>
+    </>}
   </div>
 }

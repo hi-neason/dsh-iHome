@@ -47,7 +47,7 @@ export function ModuleWorkbench({ id, archiveService, taskService, onAsk, onDraf
           {choosing ? '返回' + module.title : '切换专家'}
         </button>}
       </header>
-      {showDirectory ? <nav aria-label="切换装修专家"><ModuleTiles onOpenModule={async next => {
+      {showDirectory ? <nav aria-label="切换装修专家"><ModuleTiles switching current={module?.id} onOpenModule={async next => {
         await onOpenModule(next)
         setChoosing(false)
       }} /></nav> : id === 'archive'

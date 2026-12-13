@@ -55,12 +55,13 @@
   margin: 0 auto;
   padding: 0 var(--ih-gutter) clamp(28px, 4cqi, 60px);
 }
-.ih-page-hub { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 20px; }
+.ih-home:has(> .ih-page-hub), .ih-workbench:has(.ih-expert-directory) { container-type: size; height: 100%; }
+.ih-page-hub { display: flex; flex-direction: column; min-height: 100%; padding-bottom: clamp(12px, 1.9cqh, 24px); }
 
 .ih-masthead {
   display: flex;
   align-items: center;
-  min-height: clamp(54px, 5.6cqi, 73px);
+  min-height: clamp(47px, min(5.6cqi, 7cqh), 73px);
 }
 html[data-platform='darwin'] .ih-masthead {
   padding-inline-start: max(0px, calc(var(--dsh-frame-leading-clearance, 0px) - var(--ih-gutter)));
@@ -74,7 +75,7 @@ html[data-platform='darwin'] .ih-masthead {
   align-items: center;
   gap: 6px 16px;
   margin-top: auto;
-  padding-top: 28px;
+  padding-top: clamp(14px, 2.5cqh, 28px);
   color: var(--ih-muted);
   font-size: 12px;
 }
@@ -93,7 +94,7 @@ html[data-platform='darwin'] .ih-masthead {
 .ih-hub-hero {
   position: relative; isolation: isolate; overflow: hidden;
   display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 2.25fr); align-items: center;
-  min-height: clamp(220px, 26cqi, 360px);
+  min-height: clamp(146px, min(26cqi, 28cqh), 360px);
   color: #233c37; border: 1px solid #b7c9be; border-radius: 14px;
   background: radial-gradient(ellipse at 70% 35%, #eff3df 0, transparent 63%), linear-gradient(120deg,#dbe9de, #bdd3ca);
 }
@@ -102,10 +103,10 @@ html[data-platform='darwin'] .ih-masthead {
   background-image: linear-gradient(90deg, #5c847016 1px, transparent 1px), linear-gradient(#5c847016 1px, transparent 1px);
   background-size: 28px 28px; mask-image: linear-gradient(115deg, transparent, black);
 }
-.ih-hub-intro { padding: 20px 0 20px clamp(18px, 3cqi, 44px); }
-.ih-hub-intro h1 { margin: 0; font-size: clamp(27px, 3.6cqi, 52px); font-weight: 630; line-height: 1.21; letter-spacing: -.055em; }
+.ih-hub-intro { padding: clamp(10px, 1.8cqh, 20px) 0 clamp(10px, 1.8cqh, 20px) clamp(18px, 3cqi, 44px); }
+.ih-hub-intro h1 { margin: 0; font-size: clamp(26px, min(3.6cqi, 5cqh), 52px); font-weight: 630; line-height: 1.21; letter-spacing: -.055em; }
 .ih-hub-intro h1 span { white-space: nowrap; }
-.ih-hub-intro p { max-width: 17em; margin: 12px 0 0; font-size: clamp(12px, 1.06cqi, 15px); line-height: 1.7; }
+.ih-hub-intro p { text-wrap: balance; max-width: 17em; margin: 12px 0 0; font-size: clamp(12px, 1.06cqi, 15px); line-height: 1.7; }
 .ih-studio { position: relative; min-width: 0; align-self: stretch; margin: 10px clamp(8px, 1.5cqi, 24px) 10px 0; }
 .ih-studio-canvas, .ih-studio-poster, .ih-expert-pins { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ih-studio-canvas { display: block; }
@@ -128,7 +129,7 @@ html[data-platform='darwin'] .ih-masthead {
   width: 30px; height: 30px; border-radius: 50%; border: 1px solid #769083;
   background: #f1f5e6; color: #2a483e; cursor: pointer;
 }
-.ih-library { margin-top: clamp(18px, 2.1cqi, 31px); }
+.ih-library { margin-top: clamp(12px, min(2.1cqi, 2cqh), 31px); }
 .ih-portrait { display: block; width: 100%; aspect-ratio: 1; background-repeat: no-repeat; }
 @media (prefers-color-scheme: dark) {
   .ih-hub-hero {
@@ -158,8 +159,10 @@ html[data-platform='darwin'] .ih-masthead {
   .ih-module-detail { animation: ih-view-in .3s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) { .ih-motion-toggle { display: none; } }
-@container ihome (max-width: 670px) {
+@container ihome (max-width: 700px) {
   .ih-page { --ih-gutter: 14px; }
+}
+@container ihome (max-width: 667px) {
   .ih-masthead { min-height: 47px; }
   .ih-brand span { font-size: 25px; }
   .ih-brand svg { width: 25px; height: 25px; }
@@ -169,4 +172,20 @@ html[data-platform='darwin'] .ih-masthead {
   .ih-hub-intro p { max-width: none; font-size: 12px; margin: 5px 0 0; }
   .ih-studio { margin: 4px 6px 6px; aspect-ratio: 2.7; }
   .ih-motion-toggle { width: 26px; height: 26px; top: 12px; right: 12px; bottom: auto; }
+}
+
+@container ihome (max-height: 760px) {
+  .ih-hub-hero { min-height: clamp(134px, 24cqh, 180px); }
+  .ih-hub-intro p { margin-top: 6px; }
+}
+@container ihome (max-width: 667px) and (max-height: 760px) {
+  .ih-studio { width: 100%; margin-inline: 0; max-height: 23cqh; }
+}
+@container ihome (max-width: 365px) {
+  .ih-workbench-header { flex-wrap: wrap; gap: 8px; }
+  .ih-workbench-header button { max-width: 100%; white-space: normal; }
+}
+
+@container ihome (min-width: 668px) and (max-width: 968px) and (max-height: 860px) {
+  .ih-hub-hero { min-height: clamp(130px, 23cqh, 196px); }
 }
