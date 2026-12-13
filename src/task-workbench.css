@@ -27,11 +27,20 @@
 .ih-task-weekdays { margin-bottom: 5px; text-align: center; color: var(--ih-muted); font-size: 11px; }
 .ih-task-workbench .ih-task-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 43px; padding: 3px 0; border-color: transparent; background: transparent; line-height: 1.25; font-size: 12px; font-variant-numeric: tabular-nums; }
 .ih-task-day > small { height: 13px; min-width: 13px; font-size: 9px; margin-top: 2px; line-height: 13px; border-radius: 3px; }
-.ih-task-day > small:not(:empty) { background: var(--ih-soft); color: var(--ih-ink); }
-.ih-task-day > small[data-complete] { color: var(--ih-muted); }
 .ih-task-workbench .ih-task-day[data-outside] { color: var(--ih-muted); opacity: .5; }
-.ih-task-workbench .ih-task-day[data-today] > span { font-weight: 750; text-decoration: underline; text-underline-offset: 4px; }
+.ih-task-workbench .ih-task-day[data-scheduled] {
+  --day-fill: light-dark(#d9efe6, #214b40);
+  --day-ink: light-dark(#125d49, #a9ead1);
+  background: var(--day-fill);
+  color: var(--day-ink);
+  font-weight: 650;
+}
+.ih-task-day[data-scheduled] > small { padding: 0 4px; border-radius: 7px; font-size: 10px; background: var(--day-ink); color: var(--day-fill); }
+.ih-task-day[data-scheduled] > small[data-complete] { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
+.ih-task-workbench .ih-task-day[data-today] > span { font-weight: 750; text-decoration: underline; text-underline-offset: 2px; }
 .ih-task-workbench .ih-task-day[aria-pressed='true'] { color: var(--ih-bg); background: var(--ih-ink); opacity: 1; }
+.ih-task-workbench .ih-task-day[data-scheduled][aria-pressed='true'] { background: var(--day-ink); color: var(--day-fill); }
+.ih-task-day[data-scheduled][aria-pressed='true'] > small:not([data-complete]) { background: var(--day-fill); color: var(--day-ink); }
 .ih-task-workbench .ih-task-day:hover { border-color: var(--ih-line); }
 .ih-task-date-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .ih-task-date-filters button { padding: 5px 9px; font-size: 11px; }

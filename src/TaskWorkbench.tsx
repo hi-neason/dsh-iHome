@@ -155,7 +155,8 @@ export function TaskWorkbench({ service, onAsk }: { service: TaskService, onAsk:
         <div className="ih-task-weekdays" aria-hidden="true">{['一', '二', '三', '四', '五', '六', '日'].map(day => <span key={day}>{day}</span>)}</div>
         <div className="ih-task-days">{calendar.map(cell => {
           const count = dateCounts.get(cell.date)
-          return <button key={cell.date} className="ih-task-day" data-outside={!cell.current || undefined} data-today={cell.date === today || undefined} aria-pressed={dateFilter === cell.date} aria-current={cell.date === today ? 'date' : undefined}
+          return <button key={cell.date} className="ih-task-day" data-scheduled={count ? true : undefined}
+            data-outside={!cell.current || undefined} data-today={cell.date === today || undefined} aria-pressed={dateFilter === cell.date} aria-current={cell.date === today ? 'date' : undefined}
             aria-label={`${cell.date}，${count ? `${count.total} 项任务，${count.open} 项未完成` : '暂无任务'}`} onClick={() => { setDateFilter(cell.date); if (!cell.current) setMonth(monthStart(cell.date)) }}>
             <span>{cell.day}</span><small data-complete={count && !count.open || undefined}>{count ? count.total : ''}</small>
           </button>
