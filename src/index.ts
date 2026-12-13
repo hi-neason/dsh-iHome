@@ -11,20 +11,24 @@ import { mountExpenses, type ExpenseHostContext } from './expense-host'
 import { mountAgentSettings, type AgentSettingsHostContext } from './agent-settings-host'
 import { mountExpertRequests, type ExpertRequestContext } from './expert-request'
 import { mountExpertDispatch, type ExpertDispatchContext } from './expert-dispatch'
+import { scopedTools, type HostTools } from './tool-registry'
 
 export const name = 'ihome'
-export const inject = ['storageDomain', 'connection', 'attachments', 'tools', 'userQuestions', 'workspaceRegistry', 'sessionController', 'sessionPersistence', 'sessions', 'systemPrompt', 'agentPresets', 'subagents']
+export const inject = ['storageDomain', 'connection', 'attachments', 'tools', 'userQuestions', 'workspaceRegistry', 'sessionController', 'sessionPersistence', 'sessions', 'systemPrompt', 'agentPresets', 'agents', 'subagents']
 
-export async function apply(ctx: QuoteSourceHost & QuoteHostContext & ArchiveHostContext & WorkspaceHostContext & TaskHostContext & ExpenseHostContext & AgentSettingsHostContext & ExpertDispatchContext & ExpertRequestContext & DesignHostContext & DesignToolsContext & MediaHost): Promise<void> {
+type PluginContext = QuoteSourceHost & QuoteHostContext & ArchiveHostContext & WorkspaceHostContext & TaskHostContext & ExpenseHostContext & AgentSettingsHostContext & ExpertDispatchContext & ExpertRequestContext & DesignHostContext & DesignToolsContext & MediaHost
+
+export async function apply(host: Omit<PluginContext, 'tools'> & { tools: HostTools }): Promise<void> {
+  const ctx: PluginContext = Object.create(host, { tools: { value: scopedTools(host.tools) } })
   await mountArchive(ctx)
   await mountTasks(ctx)
   await mountExpenses(ctx)
   await mountQuotes(ctx)
-  await mountDesigns(ctx)
+  await mountDesigns(host)
   await mountDesignMedia(ctx)
   await mountDesignTools(ctx)
-  await mountAgentSettings(ctx)
+  await mountAgentSettings(host)
   mountExpertDispatch(ctx)
-  mountExpertRequests(ctx)
-  await mountIHomeWorkspace(ctx)
+  mountExpertRequests(host)
+  await mountIHomeWorkspace(host)
 }

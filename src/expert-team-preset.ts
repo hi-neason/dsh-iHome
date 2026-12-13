@@ -26,7 +26,7 @@ interface PresetContext {
     section(section: { name: string, order: number, interpolate: false, text(context: IHomeToolContext): string }): () => void
   }
   tools: {
-    definitions(): readonly { name: string }[]
+    getAll(): readonly { name: string }[]
     restrict(filter: { deny: string[] }): () => void
     guard(check: (execution: IHomeToolContext & { name: string }) => string | undefined): () => void
   }
@@ -50,7 +50,7 @@ export function apply(ctx: PresetContext): void {
   // Preset revisions are ancestors of live agents. An allow-list here would also
   // mask the revision's native skill tool when viewed from a mounted agent.
   const presetTools = new Set([...coordinatorTools, ...researchWebTools])
-  const denied = ctx.tools.definitions().map(tool => tool.name).filter(tool => !presetTools.has(tool))
+  const denied = ctx.tools.getAll().map(tool => tool.name).filter(tool => tool !== 'run_code' && !presetTools.has(tool))
   if (denied.length) ctx.tools.restrict({ deny: denied })
   // The execution guard also covers global tools registered after this preset.
   ctx.tools.guard(execution => {

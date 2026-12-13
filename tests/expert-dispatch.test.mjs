@@ -13,20 +13,32 @@ function context(provider, overrides = {}) {
   return { agent: { session: { header, snapshotEvents: () => events } }, signal: new AbortController().signal, events }
 }
 function fixture(result = { stopReason: 'completed', output: [{ type: 'text', text: '建议明天确认需求' }] }) {
-  let tool, when, disposed = 0
+  let tool, when, created, disposed = 0
   const providers = [], calls = []
+  const agents = new Map()
+  function announce(id, provider, parent, source = 'startup') {
+    agents.set('parent', parent)
+    const { agent } = context(provider)
+    created({ agent: { ...agent, id }, source })
+  }
   mountExpertDispatch({
+    on(event, handler) { assert.equal(event, 'agent/created'); created = handler },
+    agents,
     tools: { register(value, options) { tool = value; when = options.when } },
     subagents: {
-      registerProvider(value) { providers.push(value) },
+      registerProvider(value) {
+        assert.equal(value.continuable, true)
+        assert.equal(value.inheritsParentContext, false)
+        providers.push(value)
+      },
       async startActivation(spec) {
         calls.push(spec)
-        await providers.find(provider => provider.name === spec.provider).prepareContinuable({ ...spec, sessionId: spec.childId })
+        announce(spec.childId, spec.provider, spec.parent)
         return { childId: `child-${calls.length}`, result: Promise.resolve(result), async dispose() { disposed++ } }
       },
     },
   })
-  return { tool, when, providers, calls, disposed: () => disposed }
+  return { tool, when, providers, calls, announce, disposed: () => disposed }
 }
 
 test('durable provider identity selects independent expert permissions and survives reconstruction', () => {
@@ -93,7 +105,7 @@ test('dispatch rejects wrong workspace, other preset and children before startin
     await assert.rejects(f.tool.execute({ expert: 'ihome-task-assistant', task: 'test' }, { signal: new AbortController().signal, ...execution }), /主会话/)
   }
   assert.equal(f.calls.length, 0)
-  await assert.rejects(f.providers[0].prepareContinuable({ parent: context('ihome-needs-expert').agent, signal: new AbortController().signal }), /主 Agent/)
+  assert.throws(() => f.announce('untrusted', f.providers[0].name, context('ihome-needs-expert').agent), /主 Agent/)
 })
 
 test('dispatch validates role and prompt, handles abort and preserves non-success status', async () => {
@@ -127,6 +139,7 @@ test('accepted activation is disposed after cancellation or infrastructure failu
     const controller = new AbortController(), root = context()
     root.signal = controller.signal
     mountExpertDispatch({
+      on() {},
       tools: { register(value) { tool = value } },
       subagents: {
         registerProvider() {},
@@ -152,6 +165,7 @@ test('cancelling a published child disposes it before waiting for its result', {
     root.signal = controller.signal
     const result = new Promise(resolve => { finishResult = resolve })
     mountExpertDispatch({
+      on() {},
       tools: { register(value) { tool = value } },
       subagents: {
         registerProvider() {},
@@ -178,6 +192,7 @@ test('cancellation surfaces teardown rejection even when the child result stays 
   const controller = new AbortController(), root = context()
   root.signal = controller.signal
   mountExpertDispatch({
+    on() {},
     tools: { register(value) { tool = value } },
     subagents: {
       registerProvider() {},
@@ -197,17 +212,22 @@ test('cancellation surfaces teardown rejection even when the child result stays 
 
 test('named providers require a host-minted start ticket even for an eligible root', async () => {
   const f = fixture(), root = context()
-  await assert.rejects(f.providers[0].prepareContinuable({ sessionId: 'untrusted', parent: root.agent, signal: root.signal }), /主 Agent/)
+  assert.throws(() => f.announce('untrusted', f.providers[0].name, root.agent), /主 Agent/)
+  f.announce('other', 'spawn', root.agent)
+  f.announce('restored', f.providers[0].name, root.agent, 'resume')
   root.agent.session.header.agentPreset = 'standard'
   const result = await consultExpert({ subagents: {
     async startActivation(spec) {
-      await f.providers[1].prepareContinuable({ sessionId: spec.childId, parent: spec.parent, signal: spec.signal })
+      assert.throws(() => f.announce(spec.childId, f.providers[0].name, spec.parent), /主 Agent/)
+      assert.throws(() => f.announce(spec.childId, spec.provider, context().agent), /主 Agent/)
+      f.announce(spec.childId, spec.provider, spec.parent)
+      assert.throws(() => f.announce(spec.childId, spec.provider, spec.parent), /主 Agent/)
       assert.equal(spec.agentPreset, 'ihome-needs-analyst')
       return { childId: spec.childId, result: Promise.resolve({ stopReason: 'completed', output: [] }), async dispose() {} }
     },
   } }, { expert: 'ihome-task-assistant', task: 'x' }, root, { explicit: true })
   assert.equal(result.status, 'completed')
-  await assert.rejects(f.providers[1].prepareContinuable({ sessionId: result.childSessionId, parent: root.agent, signal: root.signal }), /主 Agent/)
+  assert.throws(() => f.announce(result.childSessionId, f.providers[1].name, root.agent), /主 Agent/)
 })
 
 test('ordinary model delegation forwards current visible native images without reviving hidden or previous uploads', async () => {

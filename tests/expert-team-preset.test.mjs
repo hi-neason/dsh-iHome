@@ -22,7 +22,7 @@ function fixture() {
     ihomeAgentSettings: { get: id => settings[id], subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) } },
     systemPrompt: { getSectionOrder: () => 10, section(value) { section = value } },
     tools: {
-      definitions: () => ['ihome_read_archive', 'ihome_propose_need', 'ihome_propose_record', 'ihome_read_tasks', 'ihome_propose_task', 'bash'].map(name => ({ name })),
+      getAll: () => ['ihome_read_archive', 'ihome_propose_need', 'ihome_propose_record', 'ihome_read_tasks', 'ihome_propose_task', 'bash', 'run_code'].map(name => ({ name })),
       restrict(value) { restriction = value }, guard(check) { guard = check },
     },
     skills: { registerProvider(factory) { provider = factory({ invalidate() { invalidations++ }, signal: new AbortController().signal }) } },

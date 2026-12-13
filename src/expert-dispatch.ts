@@ -71,13 +71,15 @@ interface ActivationResult {
   diagnostic?: string
 }
 export interface ExpertDispatchContext {
+  agents: { get(id: string): NonNullable<IHomeToolContext['agent']> | undefined }
+  on(event: 'agent/created', listener: (payload: { agent: { id: string, session: SessionIdentity }, source: string, signal?: AbortSignal }) => void): unknown
   tools: { register(tool: ArchiveTool, options: { when(context: IHomeToolContext): boolean }): unknown }
   subagents: {
     registerProvider(provider: {
       name: string
       capabilities: { agentOptions: boolean, agentPreset: boolean, outputSchema: boolean, depthLimit: boolean }
       inheritsParentContext: boolean
-      prepareContinuable(request: { sessionId: string, parent: NonNullable<IHomeToolContext['agent']>, signal: AbortSignal }): Promise<Record<string, never>>
+      continuable: true
     }): unknown
     startActivation(spec: {
       provider: string, label: string, parent: NonNullable<IHomeToolContext['agent']>, signal: AbortSignal,
@@ -102,17 +104,27 @@ export function isIHomeCoordinator(context: IHomeToolContext): boolean {
 
 /** Mounted once on the plugin host, never once per preset revision. */
 export function mountExpertDispatch(ctx: ExpertDispatchContext): void {
+  ctx.on('agent/created', ({ agent, source, signal }) => {
+    if (source !== 'startup' || agent.session.header.origin !== 'subagent') return
+    const descriptor = agent.session.snapshotEvents?.().find(event => event.type === 'subagent/descriptor')?.data as { provider?: string } | undefined
+    const provider = descriptor?.provider
+    if (!provider || !Object.values(expertProviders).includes(provider)) return
+    signal?.throwIfAborted()
+    const pending = pendingStarts.get(agent.id)
+    const parentId = agent.session.header.parentSession
+    const parent = parentId ? ctx.agents.get(parentId) : undefined
+    if (!parent || !isIHomeRoot({ agent: parent }) || pending?.parent !== parent || pending.provider !== provider
+      || !isIHomeToolContext({ agent }) || expertRole({ agent }) === 'unsupported') {
+      throw new Error('专家委派仅能由 iHome工作区的主 Agent 发起。')
+    }
+    pendingStarts.delete(agent.id)
+  })
   for (const provider of Object.values(expertProviders)) {
     ctx.subagents.registerProvider({
       name: provider,
       capabilities: { agentOptions: true, agentPreset: true, outputSchema: false, depthLimit: true },
       inheritsParentContext: false,
-      async prepareContinuable({ sessionId, parent, signal }) {
-        signal.throwIfAborted()
-        const pending = pendingStarts.get(sessionId)
-        if (!isIHomeRoot({ agent: parent }) || pending?.parent !== parent || pending.provider !== provider) throw new Error('专家委派仅能由 iHome工作区的主 Agent 发起。')
-        return {}
-      },
+      continuable: true,
     })
   }
   ctx.tools.register({
@@ -180,8 +192,6 @@ export async function consultExpert(
   } finally {
     pendingStarts.delete(childId)
   }
-  // rc.5 only observes startActivation's signal before publication. After
-  // acceptance, cancellation must address the exact returned activation.
   let disposal: Promise<void> | undefined
   const dispose = () => disposal ??= Promise.resolve().then(() => activation.dispose())
   let rejectCancellation!: (reason: unknown) => void
